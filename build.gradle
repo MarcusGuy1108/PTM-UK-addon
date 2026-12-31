@@ -25,6 +25,10 @@ minecraft {
             property 'forge.logging.console.level', 'debug'
             // hooks that let PTM2 know about our buses (see src/main/java/com/ptmuk/mixin)
             args '-mixin.config=ptmuk.mixins.json'
+            // other mods' mixins (PTM2, Oculus) name things the SRG way; this maps them for the dev runs.
+            // PTM2's have no refmap, and are only mapped if there is one: src/main/resources/mixin.refmap.json
+            property 'mixin.env.remapRefMap', 'true'
+            property 'mixin.env.refMapRemappingFile', "${projectDir}/build/createSrgToMcp/output.srg"
             mods {
                 "${mod_id}" {
                     source sourceSets.main
@@ -39,9 +43,6 @@ minecraft {
             if (project.hasProperty('quickPlayWorld')) {
                 args '--quickPlaySingleplayer', project.property('quickPlayWorld')
             }
-            // other mods' mixins (Oculus) name things the SRG way; this maps them for the dev client
-            property 'mixin.env.remapRefMap', 'true'
-            property 'mixin.env.refMapRemappingFile', "${projectDir}/build/createSrgToMcp/output.srg"
         }
 
         server {
@@ -113,6 +114,7 @@ tasks.named('processResources', ProcessResources).configure {
 }
 
 tasks.named('jar', Jar).configure {
+    exclude 'mixin.refmap.json'      // for the dev runs only (see runs above)
     manifest {
         attributes([
                 'Specification-Title'     : mod_id,

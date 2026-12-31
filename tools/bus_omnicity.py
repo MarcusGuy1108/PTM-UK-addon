@@ -1601,7 +1601,7 @@ def floors(upper):
 def write_java():
     def f(v):
         return f"{v * SCALE:.3f}"
-    seats = ",\n".join(f"                new SeatLocation({f(r)}, {f(h)}, {f(fw)}, {yaw:.1f}f, false, {f(dr)}, {f(dh)}, {f(df)})"
+    seats = ",\n".join(f"                new SeatLocation({f(r)}, {h * SCALE - bus_shared.SEAT_DROP:.3f}, {f(fw)}, {yaw:.1f}f, false, {f(dr)}, {f(dh)}, {f(df)})"
                        for r, h, fw, yaw, dr, dh, df in SEATS)
 
     def floor_list(upper):
