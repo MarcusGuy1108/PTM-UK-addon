@@ -395,14 +395,15 @@ def rim_texture(size=96):
 
 
 def screen_texture():
-    """Panoramic dual screen: instruments on the driver's side, navigation in the middle."""
+    """Panoramic dual screen: instruments on the driver's side, navigation in the middle.
+
+    No writing on it: PTM2 mirrors the whole car in left hand traffic worlds, so it would read backwards."""
     w, h = 256, 40
     img = Image.new("RGBA", (w, h), (8, 10, 14, 255))
     d = ImageDraw.Draw(img)
     d.rectangle([4, 4, 122, 36], fill=(16, 22, 34, 255))
     d.ellipse([20, 8, 46, 34], outline=(80, 170, 220, 255), width=2)
     d.ellipse([80, 8, 106, 34], outline=(80, 170, 220, 255), width=2)
-    d.text((54, 14), "37", fill=(230, 230, 230, 255))
     d.rectangle([130, 4, 252, 36], fill=(26, 40, 34, 255))
     for i in range(6):
         d.line([(136 + i * 18, 8), (150 + i * 14, 32)], fill=(70, 120, 90, 255), width=2)
