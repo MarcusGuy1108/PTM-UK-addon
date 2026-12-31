@@ -644,9 +644,9 @@ def lights():
 
 
 def details():
-    # plates (text drawn by the renderer)
+    # plates (text drawn by the renderer); the rear one is on the bumper, so it stays put when the hatch opens
     bone("PlateFront", "Body", (0, 0.42, z_of(0) - 0.004))
-    bone("PlateBack", "Trunk", (0, 0.425, z_of(L) + 0.004))
+    bone("PlateBack", "Body", (0, 0.425, z_of(L) + 0.004))
     # mirrors on the doors: gloss black caps, glass towards the back
     bone("Mirrors")
     for name, sx in (("LeftMirror", 1), ("RightMirror", -1)):
