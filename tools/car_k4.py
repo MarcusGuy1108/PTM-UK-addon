@@ -674,8 +674,9 @@ def write_animations():
     out = 0.02 * PX
     a = {}
     for i, (b, s) in enumerate((("Door1", 1), ("Door2", -1), ("Door3", 1), ("Door4", -1)), 1):
-        a[f"{NAME}.door{i}_open"] = door_anim(b, [0, -s * 65, 0], True)
-        a[f"{NAME}.door{i}_close"] = door_anim(b, [0, -s * 65, 0], False)
+        # GeckoLib turns y the other way round, so this swings each door outwards
+        a[f"{NAME}.door{i}_open"] = door_anim(b, [0, s * 65, 0], True)
+        a[f"{NAME}.door{i}_close"] = door_anim(b, [0, s * 65, 0], False)
     a[f"{NAME}.trunk_open"] = door_anim("Trunk", [70, 0, 0], True)
     a[f"{NAME}.trunk_close"] = door_anim("Trunk", [70, 0, 0], False)
     a[f"{NAME}.front_lights"] = anim(loop=True, bones={"FrontLights": {"position": [0, 0, -out]}})
