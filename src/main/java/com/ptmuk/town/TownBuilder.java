@@ -428,4 +428,8 @@ public final class TownBuilder {
             return tag;
         }
     }
+
+    public static void clearServerState() {
+        HISTORY.clear();
+    }
 }

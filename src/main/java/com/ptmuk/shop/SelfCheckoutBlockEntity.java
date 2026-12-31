@@ -416,6 +416,8 @@ public class SelfCheckoutBlockEntity extends BlockEntity {
         tag.put("extras", ex);
         tag.putInt("bags", bags);
         tag.putBoolean("receipt", receipt);
+        tag.putInt("assistTicks", assistTicks);
+        tag.putInt("thanksTicks", thanksTicks);
         tag.putString("assist", assist);
         tag.putString("thanks", thanks);
     }
@@ -443,6 +445,8 @@ public class SelfCheckoutBlockEntity extends BlockEntity {
         receipt = !tag.contains("receipt") || tag.getBoolean("receipt");
         assist = tag.getString("assist");
         thanks = tag.getString("thanks");
+        thanksTicks = thanks.isEmpty() ? 0 : Math.max(1, tag.getInt("thanksTicks"));
+        assistTicks = assist.isEmpty() ? 0 : Math.max(1, tag.getInt("assistTicks"));
     }
 
     @Override

@@ -70,9 +70,10 @@ class Front:
 def dress_front(b):
     if b.ident in HAS_OWN:
         return
-    if b.category in ROOF_PLANT:
+    flats = b.ident in {"modern_apartments", "deck_access_flats", "mansion_block"}
+    if flats or b.category in ROOF_PLANT:
         roof_plant(b)
-    if b.category not in FRONTS:
+    if not flats and b.category not in FRONTS:
         return
     v = _front_line(b)
     if v is None or v < 1:
@@ -89,7 +90,7 @@ def dress_front(b):
         dish(f, upper + 3, avoid=alarm)
     if b.ident in SHUTTERED and f.sign_y:
         shutters(f)
-    if b.category in LANTERNS:
+    if flats or b.category in LANTERNS:
         lanterns(f)
     if b.category == "Pubs & Bars":
         baskets(f, upper - 1)

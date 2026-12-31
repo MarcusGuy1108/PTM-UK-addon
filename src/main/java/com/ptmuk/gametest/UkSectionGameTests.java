@@ -53,6 +53,10 @@ public final class UkSectionGameTests {
         helper.assertBlockPresent(Blocks.CHEST, new BlockPos(1, 1, 4));
         ChestBlockEntity chest = (ChestBlockEntity) level.getBlockEntity(helper.absolutePos(new BlockPos(1, 1, 4)));
         helper.assertTrue(chest != null && chest.getItem(0).is(Items.DIAMOND), "the diamond didn't come with the chest");
+        ServerLevel nether = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        if (nether != null && nether != level) {
+            helper.assertTrue(Sections.undo(nether, who) != null, "must refuse undo in a different dimension");
+        }
         Sections.undo(level, who);
         Sections.runAll();
         helper.assertBlockPresent(Blocks.AIR, new BlockPos(3, 1, 4));

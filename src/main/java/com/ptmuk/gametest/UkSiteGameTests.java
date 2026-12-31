@@ -36,6 +36,33 @@ public final class UkSiteGameTests {
     }
 
     @GameTest(template = "empty5x4x5")
+    public static void flatsAdaptToFrontageAndParkingSpace(GameTestHelper helper) {
+        for (int front = 0; front < 4; front++) {
+            for (int w : new int[]{18, 24, 25, 27, 33, 50, 52, 58, 75, 99}) {
+                for (int d : new int[]{17, 18, 19, 32, 44, 45, 64, 99}) {
+                    RoadPlan plan = new RoadPlan();
+                    var site = plan.addSite(RoadPlan.SiteType.FLATS, 0, 0,
+                            (front % 2 == 0 ? w : d) - 1, (front % 2 == 0 ? d : w) - 1);
+                    site.front = front;
+                    Layout layout = Layout.of(plan.copy(), Terrain.flat(64));
+                    boolean fits = w >= 25 && d >= 19 || w >= 27 && d >= 18;
+                    helper.assertTrue(fits == !layout.buildings.isEmpty(), "Incorrect fit at " + w + " x " + d);
+                    for (var building : layout.buildings) {
+                        var f = building.frame();
+                        var entry = com.ptmuk.building.PrefabCatalog.get(SiteLayout.UNITS.get(building.brand()));
+                        helper.assertTrue(f.width() == entry.width() && f.depth() == entry.depth()
+                                && f.x0() >= 0 && f.z0() >= 0 && f.x1() <= site.x1 && f.z1() <= site.z1,
+                                "Out of bounds " + building);
+                    }
+                }
+            }
+        }
+        SiteLayout large = lay(RoadPlan.SiteType.FLATS, 50, 55);
+        helper.assertTrue(large.bayCount() > 0 && count(large, SiteLayout.ItemType.BENCH) == 2, "parking and benches");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty5x4x5")
     public static void carParkLaysOutBaysAndAWayIn(GameTestHelper helper) {
         SiteLayout sl = lay(RoadPlan.SiteType.CAR_PARK, 60, 48);
         helper.assertTrue(sl.warning == null, "unexpected warning: " + sl.warning);

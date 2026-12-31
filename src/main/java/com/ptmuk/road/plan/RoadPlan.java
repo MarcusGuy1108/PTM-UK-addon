@@ -85,7 +85,8 @@ public final class RoadPlan {
         /** Left as it is: a town lays nothing out here and the builder doesn't touch the ground. */
         KEEP_CLEAR("Keep clear"),
         /** Not built itself: a part of a town drawn before it's laid out, saying what goes there (District). */
-        DISTRICT("District");
+        DISTRICT("District"),
+        FLATS("Block of flats"), WINGS("Custom flats"), HOUSE("Custom house");
 
         public final String title;
 
@@ -192,6 +193,8 @@ public final class RoadPlan {
         /** 0 no trees, 1 at the row ends, 2 also every few bays along the rows. */
         public int trees = 1;
         public boolean lights = true;
+        public Boolean forecourt;
+        public int design;
         /** Retail park: how many shop units (0 = as many as fit) and how deep they are. */
         public int units, unitDepth = 28;
         public boolean canopy = true;

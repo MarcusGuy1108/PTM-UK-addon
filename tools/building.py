@@ -258,12 +258,48 @@ def stairs_blockstate(mid, name):
     return {"variants": out}
 
 
+def material_hd(name, source):
+    """128px finish. Keep the 64px painters as the layout and palette source."""
+    import zlib
+    random = np.random.default_rng(zlib.crc32(name.encode()))
+    y, x = np.indices((128, 128))
+    grain = random.normal(size=(128, 128))
+    # Periodic pores and colour variations, including across tile boundaries.
+    soft = sum(np.roll(grain, (i, j), axis=(0, 1))
+               for i in range(-2, 3) for j in range(-2, 3)) / 5
+    if name.endswith('_brick') or name.startswith('block_paving'):
+        # Four stretchers across, with each alternate course wrapping at the seam.
+        u = (x + 16 * (y // 16 % 2)) % 128
+        v = y % 16
+        face = np.asarray(source.convert('RGB'), dtype=float)
+        centres = ((u // 32 * 16 + 8) - 8 * (y // 16 % 2)) % 64
+        rgb = face[y // 16 * 8 + 4, centres]
+        # Reduce large colour jumps on long, repeated building facades.
+        rgb = rgb * .56 + np.median(rgb, axis=(0, 1)) * .44
+        edge = np.minimum.reduce([u % 32, 30 - u % 32, v, 14 - v])
+        mortar = face[7, 7] * .62 + rgb * .38
+        shade = grain * 4 + soft * 4
+        shade += np.where((v == 0) | (u % 32 == 0), 10, 0)
+        shade -= np.where((v == 14) | (u % 32 == 30), 14, 0)
+        if name == 'london_stock_brick':
+            shade -= (grain < -1.45) * 17
+        rgb = np.where((edge < 0)[..., None], mortar, rgb)
+    else:
+        rgb = np.asarray(source.convert('RGB').resize((128, 128), Image.Resampling.BICUBIC), dtype=float)
+        shade = grain * 2.2 + soft * 1.6
+        if name.startswith('tarmac'):
+            shade += grain * 2 + (grain > 1.7) * 11
+        elif name.endswith('faience') or name == 'white_render':
+            shade *= .35
+    return img_from(rgb + shade[..., None])
+
+
 def generate(gmod):
     global G
     G = gmod
     mid = G.MOD_ID
     for name, (_, painter) in MATERIALS.items():
-        tex = G.save(painter(), f"building/{name}")
+        tex = G.save(material_hd(name, painter()), f"building/{name}")
         G.write_json(G.ASSETS / f"models/block/building/{name}.json", {"parent": "minecraft:block/cube_all", "textures": {"all": tex}})
         slab_tex = {"bottom": tex, "top": tex, "side": tex}
         G.write_json(G.ASSETS / f"models/block/building/{name}_slab.json", {"parent": "minecraft:block/slab", "textures": slab_tex})
@@ -288,6 +324,9 @@ def generate(gmod):
     prefab_tool_icon().save(G.ASSETS / "textures/item/prefab_tool.png")
     G.write_json(G.ASSETS / "models/item/prefab_tool.json", {"parent": "minecraft:item/generated",
                                                              "textures": {"layer0": f"{mid}:item/prefab_tool"}})
+    construction_icon().save(G.ASSETS / "textures/item/construction_tool.png")
+    G.write_json(G.ASSETS / "models/item/construction_tool.json", {"parent": "minecraft:item/generated",
+                 "textures": {"layer0": f"{mid}:item/construction_tool"}})
     road_planner_icon().save(G.ASSETS / "textures/item/road_planner.png")
     G.write_json(G.ASSETS / "models/item/road_planner.json", {"parent": "minecraft:item/generated",
                                                               "textures": {"layer0": f"{mid}:item/road_planner"}})
@@ -543,7 +582,34 @@ def prefab_tool_icon():
     d.line([(2, 30), (13, 19)], fill=(240, 200, 60, 255), width=3)                                     # ruler
     for i in range(3, 13, 3):
         d.point((2 + i, 30 - i - 1), fill=(60, 50, 20, 255))
-    return img
+    icon = img.resize((64, 64), Image.Resampling.NEAREST)
+    pen = ImageDraw.Draw(icon)
+    pen.line((18, 41, 27, 41), fill="#f5f4ed")
+    pen.line((22, 36, 22, 45), fill="#f5f4ed")
+    pen.rectangle((39, 48, 40, 49), fill="#e7bd68")
+    for y in (31, 34):
+        pen.line((14, y, 49, y), fill="#a98252")
+    return icon
+
+
+def construction_icon():
+    """Survey clipboard with a floor plan and carpenter's pencil."""
+    icon = Image.new("RGBA", (64, 64))
+    d = ImageDraw.Draw(icon)
+    d.rounded_rectangle((7, 7, 50, 60), 4, "#ad6431", "#322b29", 3)
+    d.rectangle((12, 12, 45, 54), "#1a5378", "#95ceed", 2)
+    for i in range(18, 44, 6):
+        d.line((i, 15, i, 51), "#25658b")
+    for i in range(21, 53, 6):
+        d.line((15, i, 42, i), "#25658b")
+    d.line([(18,45),(18,24),(38,24),(38,35),(30,35),(30,45),(24,45)], "#dcf6ff", 2)
+    d.rounded_rectangle((19, 4, 39, 16), 2, "#a3b1b9", "#283644", 2)
+    d.rectangle((25, 7, 33, 10), "#293c4a")
+    d.polygon([(29,56),(32,44),(55,21),(63,29),(40,52)], "#302627")
+    d.line((36,47,56,27), "#ee9325", 7)
+    d.line((34,46,55,25), "#ffdb59", 3)
+    d.polygon([(32,53),(34,46),(39,51)], "#ffdeb3")
+    return icon
 
 
 def road_planner_icon():
@@ -566,7 +632,14 @@ def road_planner_icon():
     d.line([(21, 13), (28, 6)], fill=(240, 190, 40, 255), width=3)                     # pencil
     d.line([(20, 14), (21, 13)], fill=(60, 50, 40, 255), width=2)
     d.point((28, 5), fill=(230, 120, 140, 255))
-    return img
+    icon = img.resize((64, 64), Image.Resampling.NEAREST)
+    pen = ImageDraw.Draw(icon)
+    for x in (10, 16, 47, 52):
+        pen.line((x, 27, x, 33), fill="#b6ad96")
+    pen.line((40, 23, 54, 9), fill="#ffde78", width=2)
+    pen.line((44, 28, 58, 14), fill="#b47c1d")
+    pen.ellipse((28, 32, 37, 41), outline="#eeeadc")
+    return icon
 
 
 def town_builder_icon():
@@ -583,7 +656,7 @@ def town_builder_icon():
     d.rectangle((14, 21, 23, 22), fill=(150, 100, 60, 255))
     d.line([(15, 26), (15, 29)], fill=(30, 30, 34, 255))
     d.line([(22, 26), (22, 29)], fill=(30, 30, 34, 255))
-    return img
+    return img.resize((64, 64), Image.Resampling.NEAREST)
 
 
 def interior_designer_icon():
@@ -600,7 +673,7 @@ def interior_designer_icon():
     d.rectangle((26, 19, 29, 27), fill=(130, 140, 160, 255), outline=(50, 55, 70, 255))
     d.line([(9, 28), (9, 29)], fill=(70, 50, 30, 255))
     d.line([(27, 28), (27, 29)], fill=(70, 50, 30, 255))
-    return img
+    return img.resize((64, 64), Image.Resampling.NEAREST)
 
 
 def nameplate_face():
@@ -669,6 +742,7 @@ def lang(gmod):
         out[f"block.{gmod.MOD_ID}.{n}"] = title
     out[f"item.{gmod.MOD_ID}.prefab_tool"] = "Prefab Tool (British Buildings)"
     out[f"item.{gmod.MOD_ID}.road_planner"] = "Road Planner"
+    out[f"item.{gmod.MOD_ID}.construction_tool"] = "Construction Tool"
     out[f"item.{gmod.MOD_ID}.interior_designer"] = "Interior Designer"
     out[f"item.{gmod.MOD_ID}.town_builder"] = "Town Builder"
     out["key.ptmuk.prefab_rotate"] = "Turn prefab building"

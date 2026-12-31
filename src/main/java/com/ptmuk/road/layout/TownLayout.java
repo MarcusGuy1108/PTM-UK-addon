@@ -287,6 +287,7 @@ public final class TownLayout {
             case 0 -> RoadPlan.SiteType.TERRACES;
             case 1 -> RoadPlan.SiteType.SEMIS;
             case 2 -> RoadPlan.SiteType.DETACHED;
+            case 4 -> RoadPlan.SiteType.FLATS;
             default -> ring <= 1 ? RoadPlan.SiteType.TERRACES : ring == 2 ? RoadPlan.SiteType.SEMIS : RoadPlan.SiteType.DETACHED;
         };
     }

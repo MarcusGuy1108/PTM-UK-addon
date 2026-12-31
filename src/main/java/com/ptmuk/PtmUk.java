@@ -18,6 +18,8 @@ public class PtmUk {
     public static final Logger LOGGER = LogUtils.getLogger();
 
     public PtmUk() {
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(this::stopped);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(com.ptmuk.road.RoadBuilder::finishRestores);
         IEventBus modBus = FMLJavaModLoadingContext.get().getModEventBus();
         com.ptmuk.home.HomeBlocks.init();
         com.ptmuk.shop.ShopRegistry.init();
@@ -35,6 +37,19 @@ public class PtmUk {
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(com.ptmuk.shop.ShopEvents::onChunkLoad);
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(com.ptmuk.shop.ShopEvents::onServerTick);
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(com.ptmuk.shop.ShopEvents::onPlayerTick);
+    }
+
+    private void stopped(net.minecraftforge.event.server.ServerStoppedEvent event) {
+        com.ptmuk.road.RoadBuilder.clearServerState();
+        com.ptmuk.road.MapBuildings.clearServerState();
+        com.ptmuk.road.RoadMapTiles.clearServerState();
+        com.ptmuk.building.Sections.clearServerState();
+        com.ptmuk.shop.ShopEvents.clearServerState();
+        com.ptmuk.map.RouteFinder.clearServerState();
+        com.ptmuk.building.PrefabPlacer.clearServerState();
+        com.ptmuk.home.RoomDesigner.clearServerState();
+        com.ptmuk.town.TownBuilder.clearServerState();
+        com.ptmuk.road.BlockSwap.clearServerState();
     }
 
     private static void attributes(net.minecraftforge.event.entity.EntityAttributeCreationEvent event) {

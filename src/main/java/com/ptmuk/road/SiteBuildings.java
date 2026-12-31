@@ -59,6 +59,7 @@ final class SiteBuildings {
             case "unit" -> s.unit(varied(SiteLayout.RETAIL_BRANDS.get(b.brand()), "retail_", b));
             case "canopy" -> s.canopy(b.brand());
             case "drive_thru" -> s.driveThru(varied(SiteLayout.DRIVE_THRU_BRANDS.get(b.brand()), "drive_", b));
+            case "home" -> s.home(b.brand());
             case "prefab" -> s.prefab(SiteLayout.UNITS.get(b.brand()));
             default -> {
             }
@@ -66,6 +67,80 @@ final class SiteBuildings {
     }
 
     /** A prefab from the catalogue (a high street unit) on the plot, its front to the site's front. */
+    /** Local front gallery, side stairs and a private flat off each landing. */
+    private void home(int code) {
+        int floors = code & 15, right = f.width()-1, back = f.depth()-1;
+        boolean frontOpen = (code & 16) == 0, rearOpen = (code & 64) == 0;
+        BlockState air = Blocks.AIR.defaultBlockState();
+        for (int floor = 0; floor < floors; floor++) {
+            int y = floor * 5;
+            fill(0,y,0,right,y,back,"oak_planks");
+            fill(0,y+1,0,right,y+4,back,air);
+            String brick = floor == 0 ? "ptmuk:red_brick" : "ptmuk:london_stock_brick";
+            for (int v : new int[]{0, back}) fill(0,y+1,v,right,y+4,v,brick);
+            for (int u : new int[]{0,right}) fill(u,y+1,1,u,y+4,back-1,brick);
+            for (int v : new int[]{0, back}) {
+                if (v == 0 ? frontOpen : rearOpen) {
+                    for (int u : new int[]{5,right-5}) fill(u,y+2,v,u+2,y+3,v,"glass");
+                    if (floor == 0 && (v == 0 || floors > 1)) door(1,y+1,v,v == 0 ? 0 : 2,false);
+                } else {
+                    fill(1,y+1,v,2,y+3,v,air);
+                }
+            }
+            for (int side : new int[]{1,3}) {
+                int u = side == 1 ? 0 : right;
+                if ((code & (16 << side)) != 0) fill(u,y+1,1,u,y+3,2,air);
+                else for (int v : new int[]{5,back-5}) fill(u,y+2,v,u,y+3,v+2,"glass");
+            }
+            fill(3,y+1,3,3,y+4,back-1,"calcite");
+            fill(4,y+1,3,right-1,y+4,3,"calcite");
+            door(8,y+1,3,0,false);
+            // Separate the bathroom and bedroom from the living area with a clear hall.
+            int split = back-5;
+            fill(4,y+1,split,right-1,y+4,split,"calcite");
+            fill(8,y+1,split+1,8,y+4,back-1,"calcite");
+            door(6,y+1,split,0,true);
+            door(10,y+1,split,0,false);
+            fill(4,y,split+1,7,y,back-1,"smooth_quartz");
+            tall("shower",4,y+1,back-1,0);
+            fit("basin",7,y+1,back-1,0);
+            fit("toilet",4,y+1,split+1,3);
+            tall("wardrobe_oak",9,y+1,back-1,0);
+            for (int u = right-3; u <= right-2; u++) {
+                var bed = RoadBuilder.with(b("blue_bed"),"facing",dir(2).getSerializedName());
+                set(u,y+1,back-2,RoadBuilder.with(bed,"part","foot"));
+                set(u,y+1,back-1,RoadBuilder.with(bed,"part","head"));
+            }
+            fit("bedside_table_oak",right-4,y+1,back-1,0);
+            tall("fridge_freezer",4,y+1,4,2);
+            fit("kitchen_sink_white",5,y+1,4,2);
+            fit("kitchen_drawers_white",6,y+1,4,2);
+            fit("kitchen_oven_white",4,y+1,5,3);
+            fit("dining_table",6,y+1,7,0);
+            fit("dining_chair",5,y+1,7,3);
+            fit("dining_chair",7,y+1,7,1);
+            for (int u = right-4; u <= right-2; u++) fit("sofa_navy",u,y+1,8,0);
+            fit("coffee_table",right-3,y+1,6,0);
+            fit("tv_unit",right-3,y+1,4,2);
+            fit("tv",right-3,y+2,4,2);
+            if (right >= 19) {
+                fit("desk",right-1,y+1,split+1,1);
+                fit("office_chair",right-2,y+1,split+1,3);
+            }
+            for (int[] light : new int[][]{{2,2},{6,6},{right-3,6},{6,back-2},{right-4,back-3}})
+                set(light[0],y+4,light[1],Blocks.LIGHT.defaultBlockState());
+            if (floor > 0) fill(2,y,5,2,y,9,air);
+            if (floor+1 < floors) {
+                var stairs = RoadBuilder.with(b("oak_stairs"),"facing",dir(2).getSerializedName());
+                for (int i=0;i<5;i++) set(2,y+1+i,5+i,stairs);
+            }
+        }
+        // Insert the last step in each landing after laying the next floor.
+        for (int i=1;i<floors;i++) set(2,i*5,9,RoadBuilder.with(b("oak_stairs"),"facing",dir(2).getSerializedName()));
+        fill(0,floors*5,0,right,floors*5,back,"gray_concrete");
+        for (int v : new int[]{0,back}) fill(0,floors*5+1,v,right,floors*5+1,v,"smooth_stone_slab");
+    }
+
     private void prefab(String id) {
         ServerLevel level = out.level();
         java.util.Optional<net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate> t =

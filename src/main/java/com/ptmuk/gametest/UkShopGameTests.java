@@ -157,6 +157,11 @@ public final class UkShopGameTests {
         p.getInventory().add(ProductItem.priced(new ItemStack(ShopRegistry.item(Product.ENERGY_DRINK)), 180, helper.absolutePos(new BlockPos(0, 1, 0))));
         helper.assertTrue(machine.scan(p, p.getInventory().items.stream().filter(ProductItem::unpaid).findFirst().orElseThrow()), "the energy drink should scan");
         helper.assertTrue(!machine.assist().isEmpty(), "an energy drink waits for an age check");
+        var saved = machine.saveWithFullMetadata();
+        helper.assertTrue(saved.getInt("assistTicks") > 0, "save the assistance countdown");
+        var restored = new com.ptmuk.shop.SelfCheckoutBlockEntity(machine.getBlockPos(), machine.getBlockState());
+        restored.load(saved);
+        helper.assertTrue(restored.saveWithFullMetadata().getInt("assistTicks") == saved.getInt("assistTicks"), "resume assistance");
         double[] furthest = {0};
         helper.succeedWhen(() -> {
             furthest[0] = Math.max(furthest[0], keeper.position().distanceTo(home));
@@ -168,6 +173,15 @@ public final class UkShopGameTests {
 
     @GameTest(template = "empty5x4x5", timeoutTicks = 300)
     public static void orderingAtAChippy(GameTestHelper helper) {
+        chippy(helper, false);
+    }
+
+    @GameTest(template = "empty5x4x5", timeoutTicks = 300)
+    public static void paidMealSurvivesCustomerLeaving(GameTestHelper helper) {
+        chippy(helper, true);
+    }
+
+    private static void chippy(GameTestHelper helper, boolean away) {
         ShopBlockEntity shop = till(helper);
         shop.configure(ShopKind.CHIPPY, "The Golden Plaice", false);
         shop.open(helper.getLevel());
@@ -184,8 +198,23 @@ public final class UkShopGameTests {
         BlockPos at = helper.absolutePos(new BlockPos(2, 1, 2));
         long price = shop.price(Product.FISH_AND_CHIPS);
         helper.assertTrue(before == Long.MAX_VALUE || Bank.balance(p) == before - price, "paid by card: " + before + " -> " + Bank.balance(p));
+        if (away) {
+            // Recreate the till to drop its temporary reference to the fake customer.
+            var saved = shop.saveWithFullMetadata();
+            shop = new ShopBlockEntity(at, shop.getBlockState());
+            shop.setLevel(helper.getLevel());
+            shop.load(saved);
+        }
         for (int i = 0; i < 120; i++) {
             ShopBlockEntity.tick(helper.getLevel(), at, shop.getBlockState(), shop);
+        }
+        if (away) {
+            var saved = shop.saveWithFullMetadata();
+            helper.assertTrue(saved.getString("state").equals("IDLE"), "till must be available to other customers");
+            helper.assertTrue(saved.getList("collections", 10).size() == 2, "hold the meal and receipt");
+            shop.load(saved);
+            shop.talk(p, null);
+            helper.assertTrue(shop.saveWithFullMetadata().getList("collections", 10).isEmpty(), "collect only once");
         }
         helper.assertTrue(p.getInventory().items.stream().anyMatch(s -> s.is(ShopRegistry.item(Product.FISH_AND_CHIPS))), "cod and chips, fried and handed over");
         helper.assertTrue(p.getInventory().items.stream().anyMatch(s -> s.is(ModItems.RECEIPT.get())), "a receipt");

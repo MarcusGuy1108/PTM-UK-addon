@@ -643,4 +643,8 @@ public final class RoomDesigner {
         }
         player.displayClientMessage(Component.literal("Put the room back as it was"), true);
     }
+
+    public static void clearServerState() {
+        HISTORY.clear();
+    }
 }

@@ -105,9 +105,14 @@ public final class SiteLayout {
         mark = new byte[n];
         markDir = new byte[n];
         switch (site.type) {
+            case WINGS, HOUSE -> {
+                homes();
+                finish();
+                return;
+            }
             case RETAIL_PARK -> retailPark();
             case DRIVE_THRU -> driveThru();
-            case PARADE, TERRACES, SEMIS, DETACHED, CIVIC -> row(units(site.type));
+            case PARADE, TERRACES, SEMIS, DETACHED, CIVIC, FLATS -> row(units(site.type));
             case TOWN -> warning = "Choose what the town has, then Lay out the town";
             case GREEN, KEEP_CLEAR, DISTRICT -> {
                 fill(0, 0, w - 1, d - 1, T_GREEN);
@@ -163,8 +168,9 @@ public final class SiteLayout {
     public static final List<String> SEMI_UNITS = List.of("thirties_semis", "edwardian_semis");
     public static final List<String> DETACHED_UNITS = List.of("newbuild_detached", "thirties_detached", "bungalow");
     public static final List<String> CIVIC_UNITS = List.of("church", "corner_pub", "gp_surgery", "library", "village_hall");
+    public static final List<String> FLAT_UNITS = List.of("modern_apartments", "mansion_block", "deck_access_flats");
     /** Every row unit; a row building's brand is its place in here (the parade's come first, as they always have). */
-    public static final List<String> UNITS = java.util.stream.Stream.of(PARADE_UNITS, TERRACE_UNITS, SEMI_UNITS, DETACHED_UNITS, CIVIC_UNITS)
+    public static final List<String> UNITS = java.util.stream.Stream.of(PARADE_UNITS, TERRACE_UNITS, SEMI_UNITS, DETACHED_UNITS, CIVIC_UNITS, FLAT_UNITS)
             .flatMap(List::stream).distinct().toList();
 
     public static List<String> units(RoadPlan.SiteType type) {
@@ -173,6 +179,7 @@ public final class SiteLayout {
             case SEMIS -> SEMI_UNITS;
             case DETACHED -> DETACHED_UNITS;
             case CIVIC -> CIVIC_UNITS;
+            case FLATS -> FLAT_UNITS;
             default -> PARADE_UNITS;
         };
     }
@@ -212,7 +219,7 @@ public final class SiteLayout {
             used--;
         }
         if (used == 0) {
-            warning = "Too small for a " + site.type.title.toLowerCase() + " row (it needs about 10 wide and " + depth(site.type) + " deep)";
+            warning = site.type == RoadPlan.SiteType.FLATS ? "Flats need 25 x 19 or 27 x 18 blocks facing the road" : "Too small for a " + site.type.title.toLowerCase() + " row (it needs about 10 wide and " + depth(site.type) + " deep)";
             return;
         }
         // the mix in turn from the brand, each one taken if what's left can still be filled exactly
@@ -230,12 +237,34 @@ public final class SiteLayout {
         // shops and terraces wall to wall, what's over split at the ends; semis, detached houses and the rest with it
         // shared out between them (side gardens, drives)
         boolean joined = site.type == RoadPlan.SiteType.PARADE || site.type == RoadPlan.SiteType.TERRACES;
+        int setback = 0;
+        if (site.type == RoadPlan.SiteType.FLATS || Boolean.TRUE.equals(site.forecourt)) {
+            int space = d - row.stream().mapToInt(r -> r[2]).max().orElseThrow();
+            // Reserve a continuous pedestrian apron before allocating space for cars.
+            int parkingDepth = Math.min(32, space - EDGE - WALK);
+            if (!Boolean.FALSE.equals(site.forecourt) && parkingDepth >= AISLE * 2 + BAY_DEPTH) {
+                setback = EDGE + parkingDepth + WALK;
+                fill(EDGE, EDGE, w - EDGE - 1, setback - WALK - 1, T_TARMAC);
+                parking(EDGE, EDGE, w - EDGE - 1, setback - WALK - 1, false, false, false,
+                        w / 2.0, setback - WALK, true);
+            } else {
+                setback = Math.min(space, WALK);
+            }
+            if (setback > 0) fill(0, Math.max(0, setback - WALK), w - 1, setback - 1, T_FOOT);
+        }
         int spare = w - used, gaps = joined ? 0 : row.size() + 1, u = joined ? spare / 2 : 0;
         for (int i = 0; i < row.size(); i++) {
             int[] r = row.get(i);
             u += joined ? 0 : spare * (i + 1) / gaps - spare * i / gaps;
-            fill(u, 0, u + r[1] - 1, r[2] - 1, T_PLOT);
-            buildings.add(new Building("prefab", u, 0, u + r[1] - 1, r[2] - 1, FRONT, r[0]));
+            int back = setback + r[2] - 1;
+            fill(u, setback, u + r[1] - 1, back, T_PLOT);
+            buildings.add(new Building("prefab", u, setback, u + r[1] - 1, back, FRONT, r[0]));
+            if (setback >= 4) {
+                item(ItemType.BENCH, u + 5, setback - 2, FRONT);
+                item(ItemType.BIN, u + 2, setback - 2, FRONT);
+                if (site.lights) item(ItemType.LAMP, u + r[1] - 3, setback - 3, FRONT);
+                if (setback > WALK) zebra(u + r[1] / 2, setback - WALK - 1);
+            }
             u += r[1];
         }
         // a hedge round the grass the houses leave (behind them, at the ends of the row), so it's gardens, not open ground
@@ -245,6 +274,71 @@ public final class SiteLayout {
                     item(ItemType.HEDGE, uu, vv, FRONT);
                 }
             }
+        }
+    }
+
+    /** A house scales to its garden. Flats share a gallery and a staircase in each 16-block bay.
+     * Store exposed sides above the floor count so no glazing faces an adjoining wall. */
+    private void homes() {
+        fill(0, 0, w - 1, d - 1, T_GREEN);
+        int design = Math.floorMod(site.design, 5);
+        if (site.type == RoadPlan.SiteType.HOUSE) {
+            int width = Math.min(w - 2, 16 + 2 * design);
+            int depth = Math.min(d - 4, 16 + design);
+            if (width < 16 || depth < 16) {
+                warning = "A house needs 18 x 20 blocks";
+                return;
+            }
+            int u = (w - width) / 2;
+            fill(u, 3, u + width - 1, depth + 2, T_PLOT);
+            fill(u + 1, 0, u + 2, 2, T_FOOT);
+            if (site.lights) item(ItemType.LAMP, u + 4, 1, FRONT);
+            if (site.trees > 0 && d >= depth + 9) item(ItemType.TREE, w / 2, depth + 5, FRONT);
+            buildings.add(new Building("home", u, 3, u + width - 1, depth + 2, FRONT, 1));
+            return;
+        }
+        boolean[] inside = site.mask();
+        boolean[] fits = new boolean[w * d];
+        for (int v = 0; v + 16 <= d; v++) {
+            for (int u = 0; u + 16 <= w; u++) {
+                int x = Math.min(frame.x(u,v), frame.x(u+15,v+15)) - site.x0;
+                int z = Math.min(frame.z(u,v), frame.z(u+15,v+15)) - site.z0;
+                boolean ok = true;
+                for (int j = 0; j < 16 && ok; j++) {
+                    for (int i = 0; i < 16; i++) {
+                        if (!inside[(z+j)*site.width()+x+i]) {
+                            ok = false;
+                            break;
+                        }
+                    }
+                }
+                fits[at(u,v)] = ok;
+            }
+        }
+        // Choose the grid offset that fits the most complete bays within the outline.
+        int best = 0, left = 0, front = 0;
+        for (int dv = 0; dv < 16; dv++) for (int du = 0; du < 16; du++) {
+            int count = 0;
+            for (int v = dv; v < d; v += 16) for (int u = du; u < w; u += 16) {
+                if (fits[at(u,v)]) count++;
+            }
+            if (count > best) {
+                best = count;
+                left = du;
+                front = dv;
+            }
+        }
+        if (best == 0) warning = "Include at least one clear 16 x 16 bay";
+        for (int v = front; v < d; v += 16) for (int u = left; u < w; u += 16) {
+            if (!fits[at(u,v)]) continue;
+            int code = 2 + design;
+            for (int side = 0; side < 4; side++) {
+                int i = at(u + (side == LEFT ? -16 : side == RIGHT ? 16 : 0),
+                        v + (side == FRONT ? -16 : side == BACK ? 16 : 0));
+                if (i >= 0 && fits[i]) code |= 16 << side;
+            }
+            fill(u, v, u+15, v+15, T_PLOT);
+            buildings.add(new Building("home", u, v, u+15, v+15, FRONT, code));
         }
     }
 

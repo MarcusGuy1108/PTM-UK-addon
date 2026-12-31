@@ -131,6 +131,17 @@ All the shop, restaurant, pub, hotel, school and office names are made up. Chang
 
 Every building is checked when the prefabs are generated: no gaps beside windows or doors, every staircase climbable (Minecraft needs three blocks of headroom over each step, not two, or you bump your head stepping up), every door with somewhere to stand on both sides (no wall, counter or sofa in the way), and every room reachable on foot from the street. That means in through the doors and up the stairs and steps, not by jumping onto furniture or counters, so a landing with no way up, a room with no door or a corner shut off by a bed shows up. Lofts under the roof with no window are left out. Rooms left with nothing in them are listed too, and have been furnished: tills and desks in the bank, kitchens, tables, sofas and beds in the deck-access flats, workbenches and tool chests in the garages, lecterns and plants on the school and village hall stages, benches and a lifeguard chair at the pool. Garages open with their up-and-over doors (click any panel) or a door from the house.
 
+### Construction Tool
+
+Find **Construction Tool** under UK Buildings or use `/give @s ptmuk:construction_tool`. Use creative mode or operator permissions. The Road Planner still opens the map.
+
+1. Shift + right-click to select Roads or Buildings. Click the type to cycle through the presets. Roads have lighting and lane settings. Building sites have lighting, trees and optional parking where space permits. Choose Apply.
+2. Face into the site from the street and right-click the ground at the first point. Walk to the other end of the road or opposite corner and right-click again. Marks must be within 128 blocks of one another. Roads need at least 12 blocks of horizontal length.
+3. Review the outline. It shows approximate widths and building envelopes at the second mark's elevation. Terrain levelling, road ends and foundations may extend beyond it.
+4. Shift + right-click again. Check the summary and choose **Build on marked ground** to confirm, or **Clear marks** to start over. Changing settings clears the old marks when applied. Reuse the same tool for the next site.
+
+Try 25 × 19 for one modern apartment building or 50 × 55 for two with parking. Access streets are drawn separately. **Undo build** uses your shared Road Planner and Construction Tool history. Wait for restoration to finish before editing that site.
+
 ### Road Planner (roads and junctions)
 
 The **Road Planner** (UK Buildings tab, creative mode) opens a top-down map of the area round you to draw roads on, then builds them for you, junctions and all.
@@ -474,6 +485,9 @@ With PTM2's left-hand traffic setting on, the buses have their doors on the left
 - **Receipts** (from cash machines, and from shops' tills) show what they say when you hover over them.
 
 ### Shops that work
+
+If you disconnect while a paid order is cooking, speak to the same till or its shopkeeper when you return to collect your items and receipt.
+
 
 Every shop's **till** (the counter till, or a supermarket **checkout**) has someone working it: a shopkeeper in their shop's uniform (supermarket green, corner shop hoodie, chippy whites, café apron, pub black, charity cardigan and lanyard, salon black, pharmacy white coat), with a name (look at them to see it), who looks at you and talks to you in chat. The shops in the mod's own buildings work as they are, ones built before this version too (their staff come in as you go near).
 

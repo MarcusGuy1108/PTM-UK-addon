@@ -92,7 +92,7 @@ public record RoadPlannerMessage(Action action, int part, int parts, byte[] plan
                 RoadPlans.write(stack, plan);
                 RoadBuilder.start(player, hand, plan);
             }
-            case UNDO -> RoadBuilder.undo(player);
+            case UNDO -> RoadBuilder.undo(player, stack);
             case BUILDINGS -> com.ptmuk.road.MapBuildings.receive(player.getUUID(), data);
         }
     }

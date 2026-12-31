@@ -234,13 +234,9 @@ public class RoadPlannerScreen extends Screen {
         addRenderableWidget(Button.builder(Component.literal("Done"), b -> onClose()).bounds(right - 36, 3, 36, 16).build());
         addRenderableWidget(Button.builder(Component.literal("Build"), b -> build()).bounds(right - 76, 3, 38, 16).build());
         addRenderableWidget(Button.builder(Component.literal("Undo"), b -> {
+            // Close and save first. Only the server knows whether this undo succeeds.
+            onClose();
             send(RoadPlannerMessage.Action.UNDO);
-            // the roads are gone again, so the plan can be changed and built afresh
-            plan.nodes.forEach(n -> n.built = false);
-            plan.segments.forEach(sg -> sg.built = false);
-            plan.sites.forEach(st -> st.built = false);
-            changed();
-            flash("Last build undone - the plan is still here to change and build again");
         }).bounds(right - 108, 3, 30, 16).tooltip(Tooltip.create(Component.literal("Undo the last build"))).build());
         addRenderableWidget(Button.builder(Component.literal("Clear"), b -> {
             remember();

@@ -280,4 +280,8 @@ public final class BlockSwap {
         }
         return List.of();
     }
+
+    public static void clearServerState() {
+        HISTORY.clear();
+    }
 }

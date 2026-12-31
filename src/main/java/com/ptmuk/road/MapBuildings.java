@@ -1342,4 +1342,8 @@ public final class MapBuildings {
         }
         return d;
     }
+
+    public static void clearServerState() {
+        PENDING.clear();
+    }
 }

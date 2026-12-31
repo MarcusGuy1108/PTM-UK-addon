@@ -234,4 +234,8 @@ public final class PrefabPlacer {
         }
         player.displayClientMessage(Component.literal("Removed " + undo.name()), true);
     }
+
+    public static void clearServerState() {
+        HISTORY.clear();
+    }
 }

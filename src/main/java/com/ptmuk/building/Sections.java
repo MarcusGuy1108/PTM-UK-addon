@@ -79,8 +79,10 @@ public final class Sections {
         return s.isEmpty() || s.length() > 40 ? null : s;
     }
 
-    private static String undoName(UUID player) {
-        return ".undo-" + player;
+    private static String undoName(ServerLevel level, UUID player) {
+        String key = level.getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT)
+                .toAbsolutePath().normalize() + "|" + level.dimension().location() + "|" + player;
+        return ".undo-" + UUID.nameUUIDFromBytes(key.getBytes(java.nio.charset.StandardCharsets.UTF_8));
     }
 
     public static List<Info> list() {
@@ -179,13 +181,13 @@ public final class Sections {
             return "It doesn't fit between the bottom and top of the world there";
         }
         BlockPos min = new BlockPos(box.minX(), box.minY(), box.minZ()), max = new BlockPos(box.maxX(), box.maxY(), box.maxZ());
-        queue(new Copy(level, player, undoName(player), min, max, box.minY(), box.maxY(), false));
+        queue(new Copy(level, player, undoName(level, player), min, max, box.minY(), box.maxY(), false));
         return queue(new Paste(level, player, s, target, rot, mirror, keepAir, false));
     }
 
     /** Put back what the last paste covered. */
     public static String undo(ServerLevel level, UUID player) {
-        Info u = info(undoName(player));
+        Info u = info(undoName(level, player));
         if (u == null) {
             return "No paste to undo";
         }
@@ -497,5 +499,9 @@ public final class Sections {
         public String finished() {
             return undo ? "Put back what the paste covered" : "Pasted " + s.name + ". Sneak + right-click and Undo paste to take it back.";
         }
+    }
+
+    public static void clearServerState() {
+        JOBS.clear();
     }
 }

@@ -6,7 +6,7 @@ import net.minecraftforge.network.NetworkRegistry;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 public final class PtmUkNetwork {
-    private static final String VERSION = "9";
+    private static final String VERSION = "11";
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(PtmUk.id("main"), () -> VERSION,
             VERSION::equals, VERSION::equals);
 
@@ -15,6 +15,9 @@ public final class PtmUkNetwork {
 
     public static void register() {
         int id = 0;
+        CHANNEL.messageBuilder(ConstructionMessage.class, id++, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(ConstructionMessage::encode).decoder(ConstructionMessage::decode)
+                .consumerMainThread(ConstructionMessage::handle).add();
         CHANNEL.messageBuilder(EditBlockDataMessage.class, id++, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(EditBlockDataMessage::encode)
                 .decoder(EditBlockDataMessage::decode)

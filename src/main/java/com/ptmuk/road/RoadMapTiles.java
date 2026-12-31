@@ -258,4 +258,8 @@ public final class RoadMapTiles {
         Section s = sections.get(Math.floorDiv(y, 16));
         return s == null ? Blocks.AIR.defaultBlockState() : s.get(x, y, z);
     }
+
+    public static void clearServerState() {
+        JOBS.clear();
+    }
 }

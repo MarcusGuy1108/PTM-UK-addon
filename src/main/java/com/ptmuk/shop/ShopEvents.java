@@ -96,4 +96,8 @@ public final class ShopEvents {
         p.sendSystemMessage(Component.literal("BEEP BEEP! The shop's alarm went off: you haven't paid for " + unpaid
                 + (unpaid == 1 ? " thing." : " things.") + " Take them back to the till.").withStyle(ChatFormatting.RED));
     }
+
+    public static void clearServerState() {
+        CHUNKS.clear();
+    }
 }

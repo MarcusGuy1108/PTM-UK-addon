@@ -112,6 +112,7 @@ public final class ModItems {
         BUILDING_ITEMS.add(ITEMS.register("section_mover", com.ptmuk.building.SectionToolItem::new));
         ROAD_PLANNER = ITEMS.register("road_planner", com.ptmuk.road.RoadPlannerItem::new);
         BUILDING_ITEMS.add(ROAD_PLANNER);
+        BUILDING_ITEMS.add(ITEMS.register("construction_tool", com.ptmuk.road.ConstructionTool::new));
         INTERIOR_DESIGNER = ITEMS.register("interior_designer", com.ptmuk.home.InteriorDesignerItem::new);
         BUILDING_ITEMS.add(INTERIOR_DESIGNER);
         TOWN_BUILDER = ITEMS.register("town_builder", com.ptmuk.town.TownBuilderItem::new);

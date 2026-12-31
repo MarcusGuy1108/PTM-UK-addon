@@ -70,7 +70,7 @@ public final class RoadBuilder {
     public record Saved(BlockPos pos, BlockState state, CompoundTag nbt) {
     }
 
-    private record Undo(ResourceKey<Level> dimension, List<Saved> blocks, List<com.ptmuk.map.MapData.Road> names) {
+    private record Undo(ResourceKey<Level> dimension, List<Saved> blocks, List<com.ptmuk.map.MapData.Road> names, byte[] before, byte[] after) {
     }
 
     private static final class Job {
@@ -124,6 +124,7 @@ public final class RoadBuilder {
     }
 
     public static boolean busy(UUID player) {
+        if (RESTORES.stream().anyMatch(r -> r.player.equals(player))) return true;
         for (Job j : JOBS) {
             if (j.player.equals(player)) {
                 return true;
@@ -135,7 +136,9 @@ public final class RoadBuilder {
     // ------------------------------------------------------------------ starting a build
 
     public static void start(ServerPlayer player, InteractionHand hand, RoadPlan plan) {
-        start(player, hand, plan, hand == InteractionHand.OFF_HAND ? -1 : player.getInventory().selected, false);
+        int slot = player.getItemInHand(hand).getItem() instanceof ConstructionTool ? -2
+                : hand == InteractionHand.OFF_HAND ? -1 : player.getInventory().selected;
+        start(player, hand, plan, slot, false);
     }
 
     /**
@@ -485,6 +488,7 @@ public final class RoadBuilder {
         if (event.phase != TickEvent.Phase.END) {
             return;
         }
+        restoreTick(event.getServer());
         long t0 = System.nanoTime();
         if (!NEXT.isEmpty()) {
             List<Runnable> next = new ArrayList<>(NEXT);
@@ -718,21 +722,23 @@ public final class RoadBuilder {
             set(job, p, Block.updateFromNeighbourShapes(s, job.level, p));
         }
         Deque<Undo> history = HISTORY.computeIfAbsent(job.player, k -> new ArrayDeque<>());
-        history.push(new Undo(job.level.dimension(), job.saved, com.ptmuk.map.MapPlaces.namePlanRoads(job.level, job.plan)));
-        while (history.size() > UNDO_STEPS) {
-            history.removeLast();
-        }
+        RoadPlan done = job.full != null ? job.full : job.plan;
+        byte[] before = RoadPlans.pack(done);
+        var names = com.ptmuk.map.MapPlaces.namePlanRoads(job.level, job.plan);
         markBuilt(job.plan);
         if (job.full != null) {
             job.full.builtFrom(job.plan);
         }
-        RoadPlan done = job.full != null ? job.full : job.plan;
         if (job.mapBuildings != null && done.map != null) {
             done.map.builtAreas.add(job.mapBuildings.box);
         }
+        history.push(new Undo(job.level.dimension(), job.saved, names, before, RoadPlans.pack(done)));
+        while (history.size() > UNDO_STEPS) {
+            history.removeLast();
+        }
         if (player != null) {
             // the planner where it was when Build was pressed, held or not (a big map takes a while)
-            ItemStack stack = job.slot < 0 ? player.getOffhandItem() : player.getInventory().getItem(job.slot);
+            ItemStack stack = job.slot == -2 ? ItemStack.EMPTY : job.slot < 0 ? player.getOffhandItem() : player.getInventory().getItem(job.slot);
             if (stack.getItem() instanceof RoadPlannerItem) {
                 RoadPlans.write(stack, done);
             }
@@ -1217,7 +1223,46 @@ public final class RoadBuilder {
 
     // ------------------------------------------------------------------ undo
 
-    public static void undo(ServerPlayer player) {
+    private static final Deque<Restore> RESTORES = new ArrayDeque<>();
+
+    private static final class Restore {
+        final UUID player;
+        final Undo undo;
+        final ServerLevel level;
+        int remaining, tags;
+
+        Restore(UUID player, Undo undo, ServerLevel level) {
+            this.player = player;
+            this.undo = undo;
+            this.level = level;
+            remaining = undo.blocks.size();
+        }
+    }
+
+    private static void restoreTick(MinecraftServer server) {
+        Restore r = RESTORES.peek();
+        if (r == null) return;
+        long deadline = System.nanoTime() + 6_000_000L;
+        List<Saved> blocks = r.undo.blocks;
+        while (System.nanoTime() < deadline) {
+            if (r.remaining > 0) {
+                Saved s = blocks.get(--r.remaining);
+                r.level.setBlock(s.pos(), s.state(), FLAGS);
+            } else if (r.tags < blocks.size()) {
+                restoreTag(r.level, blocks.get(r.tags++));
+            } else {
+                MapPlaces.forgetRoads(r.level, r.undo.names);
+                RESTORES.removeFirst();
+                ServerPlayer player = server.getPlayerList().getPlayer(r.player);
+                if (player != null) {
+                    player.displayClientMessage(Component.literal("Undid the last build (" + blocks.size() + " blocks)"), true);
+                }
+                return;
+            }
+        }
+    }
+
+    public static void undo(ServerPlayer player, ItemStack stack) {
         if (busy(player.getUUID())) {
             player.displayClientMessage(Component.literal("Wait for the road to finish building first"), true);
             return;
@@ -1227,15 +1272,17 @@ public final class RoadBuilder {
             player.displayClientMessage(Component.literal("No roads to undo"), true);
             return;
         }
-        Undo undo = history.pop();
-        ServerLevel level = player.server.getLevel(undo.dimension());
-        if (level == null) {
+        Undo undo = history.peek();
+        if (!player.level().dimension().equals(undo.dimension())) {
+            player.displayClientMessage(Component.literal("Return to the dimension where you built this"), true);
             return;
         }
-        List<Saved> blocks = undo.blocks();
-        restore(level, blocks);
-        com.ptmuk.map.MapPlaces.forgetRoads(level, undo.names());
-        player.displayClientMessage(Component.literal("Undid the last road build (" + blocks.size() + " blocks put back)"), true);
+        // Preserve subsequent edits and unrelated planners.
+        if (java.util.Arrays.equals(RoadPlans.pack(RoadPlans.read(stack)), undo.after)) {
+            stack.getOrCreateTag().putByteArray(RoadPlans.TAG, undo.before);
+        }
+        RESTORES.addLast(new Restore(player.getUUID(), history.pop(), player.serverLevel()));
+        player.displayClientMessage(Component.literal("Restoring the last build..."), true);
     }
 
     /** Put saved blocks back, last changed first. */
@@ -1245,13 +1292,16 @@ public final class RoadBuilder {
             level.setBlock(s.pos(), s.state(), FLAGS);
         }
         for (Saved s : blocks) {
-            if (s.nbt() != null) {
-                BlockEntity be = level.getBlockEntity(s.pos());
-                if (be != null) {
-                    be.load(s.nbt());
-                    be.setChanged();
-                }
-            }
+            restoreTag(level, s);
+        }
+    }
+
+    private static void restoreTag(ServerLevel level, Saved s) {
+        if (s.nbt() == null) return;
+        BlockEntity be = level.getBlockEntity(s.pos());
+        if (be != null) {
+            be.load(s.nbt());
+            be.setChanged();
         }
     }
 
@@ -1277,5 +1327,19 @@ public final class RoadBuilder {
             level.getChunk(x >> 4, z >> 4);
             return inner.groundTop(x, z);
         }
+    }
+
+    /** Finish outstanding restores before the final world save. */
+    public static void finishRestores(net.minecraftforge.event.server.ServerStoppingEvent event) {
+        while (!RESTORES.isEmpty()) restoreTick(event.getServer());
+    }
+
+    public static void clearServerState() {
+        HISTORY.clear();
+        JOBS.clear();
+        WAITING.clear();
+        WHOLE.clear();
+        NEXT.clear();
+        RESTORES.clear();
     }
 }

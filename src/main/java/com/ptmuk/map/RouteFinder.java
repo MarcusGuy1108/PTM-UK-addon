@@ -413,4 +413,8 @@ public final class RouteFinder {
         }
         return Directions.of(pts, MapPlaces.roads(job.level), job.name);
     }
+
+    public static void clearServerState() {
+        JOBS.clear();
+    }
 }

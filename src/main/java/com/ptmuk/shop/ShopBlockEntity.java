@@ -78,6 +78,7 @@ public class ShopBlockEntity extends BlockEntity {
     private UUID customer;
     /** Who's being served, while they're about (the level's own list doesn't have stand-in players). */
     private java.lang.ref.WeakReference<Player> served = new java.lang.ref.WeakReference<>(null);
+    private final java.util.Map<UUID, List<ItemStack>> collections = new java.util.HashMap<>();
     private final List<Line> basket = new ArrayList<>();
     private int timer, scanned, away;
     private long total;
@@ -384,6 +385,13 @@ public class ShopBlockEntity extends BlockEntity {
             return;
         }
         setUp((ServerLevel) level);
+        List<ItemStack> ready = collections.remove(player.getUUID());
+        if (ready != null) {
+            ready.forEach(s -> player.getInventory().placeItemBackInInventory(s));
+            setChanged();
+            say(player, "Here's your order. Thanks for waiting!");
+            return;
+        }
         if (state != State.IDLE && !player.getUUID().equals(customer)) {
             say(player, "Sorry, I'm just serving someone. Won't be a minute!");
             return;
@@ -549,20 +557,19 @@ public class ShopBlockEntity extends BlockEntity {
     /** The things (paid for now) and the receipt to the customer, and on to the next. */
     private void handOver(Player player) {
         boolean service = basket.stream().allMatch(l -> l.give().isEmpty());
-        if (player != null) {
-            for (Line l : basket) {
-                if (!l.give().isEmpty()) {
-                    ItemStack s = l.give().copy();
-                    ProductItem.paid(s);
-                    if (!player.getInventory().add(s)) {
-                        player.drop(s, false);
-                    }
-                }
+        List<ItemStack> order = new ArrayList<>();
+        for (Line line : basket) {
+            if (!line.give().isEmpty()) {
+                ItemStack item = line.give().copy();
+                ProductItem.paid(item);
+                order.add(item);
             }
-            ItemStack r = ReceiptItem.make(ModItems.RECEIPT.get(), shopName, receipt());
-            if (!player.getInventory().add(r)) {
-                player.drop(r, false);
-            }
+        }
+        order.add(ReceiptItem.make(ModItems.RECEIPT.get(), shopName, receipt()));
+        if (player == null) {
+            collections.computeIfAbsent(customer, id -> new ArrayList<>()).addAll(order);
+        } else {
+            order.forEach(s -> player.getInventory().placeItemBackInInventory(s));
             say(player, service ? pick("There you go, all done. Looking great!", "All done! Hope you like it.")
                     : pick("There you go. Cheers, have a good one!", "Here you are. Ta-ra!", "Thanks love, see you soon."));
         }
@@ -679,6 +686,16 @@ public class ShopBlockEntity extends BlockEntity {
             lines.add(c);
         }
         tag.put("basket", lines);
+        ListTag ready = new ListTag();
+        collections.forEach((id, items) -> {
+            for (ItemStack item : items) {
+                CompoundTag entry = new CompoundTag();
+                entry.putUUID("owner", id);
+                entry.put("item", item.save(new CompoundTag()));
+                ready.add(entry);
+            }
+        });
+        tag.put("collections", ready);
         tag.putLong("total", basket.stream().mapToLong(Line::pence).sum());
         tag.putInt("timer", timer);
         tag.putString("paidBy", paidBy);
@@ -711,6 +728,14 @@ public class ShopBlockEntity extends BlockEntity {
         for (Tag t : tag.getList("basket", Tag.TAG_COMPOUND)) {
             CompoundTag c = (CompoundTag) t;
             basket.add(new Line(c.getString("title"), c.getInt("pence"), ItemStack.of(c.getCompound("give"))));
+        }
+        collections.clear();
+        for (Tag t : tag.getList("collections", Tag.TAG_COMPOUND)) {
+            CompoundTag entry = (CompoundTag) t;
+            if (entry.hasUUID("owner")) {
+                collections.computeIfAbsent(entry.getUUID("owner"), id -> new ArrayList<>())
+                        .add(ItemStack.of(entry.getCompound("item")));
+            }
         }
         total = tag.getLong("total");
         timer = tag.getInt("timer");
