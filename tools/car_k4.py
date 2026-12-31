@@ -83,6 +83,14 @@ def glass_x(y):
     return W2 - max(0.0, y - BELT0) * math.tan(math.radians(TILT))
 
 
+def pane(ends):
+    """A sloping pane, from its front end to its back end: where it hinges, its length and its tilt.
+
+    Anything built flat at the hinge's height, running back from the hinge, lies on the pane once tilted."""
+    (fa, ya), (fb, yb) = ends
+    return (0, ya, z_of(fa)), math.hypot(fb - fa, yb - ya), math.degrees(math.atan2(yb - ya, fb - fa))
+
+
 # ------------------------------------------------------------------ colours
 RED = (178, 14, 26)            # deep metallic red
 RED_HI = (214, 40, 46)
@@ -120,9 +128,11 @@ ATL = Atlas(ATLAS)
 BONES, ORDER = {}, []
 
 
-def bone(name, parent="Car", pivot=(0, 0, 0)):
+def bone(name, parent="Car", pivot=(0, 0, 0), rotation=None):
     if name not in BONES:
         BONES[name] = {"name": name, "parent": parent, "pivot": [round(p * PX, 4) for p in pivot], "cubes": []}
+        if rotation:
+            BONES[name]["rotation"] = rotation
         ORDER.append(BONES[name])
     return BONES[name]
 
@@ -514,14 +524,13 @@ def body():
     plates("Body", SCREEN[1][0], REARGLASS[0][0], lambda f: glass_x(top_y(f)) - 0.01, "headliner")
     plates("Trunk", REARGLASS[1][0], L, lambda f: half_width(f) - 0.005, "inner")
     # windscreen and hatch glass (tilted panels; the frame is drawn, the glass is clear)
-    for region, (pa, pb), b in (("windscreen", SCREEN, "Body"), ("rearglass", REARGLASS, "Trunk")):
-        (fa, ya), (fb, yb) = pa, pb
-        ln = math.hypot(fb - fa, yb - ya)
-        hw = glass_x(min(ya, yb)) - 0.01
-        ang = math.degrees(math.atan2(yb - ya, fb - fa))
-        cube(b, (-hw, ya - 0.01, z_of(fa)), (hw, ya + 0.01, z_of(fa) + ln),
+    for region, ends, b in (("windscreen", SCREEN, "Body"), ("rearglass", REARGLASS, "Trunk")):
+        hinge, ln, tilt = pane(ends)
+        _, y, z = hinge
+        hw = glass_x(min(ends[0][1], ends[1][1])) - 0.01
+        cube(b, (-hw, y - 0.01, z), (hw, y + 0.01, z + ln),
              {"up": uv(region, flip_v=region == "windscreen"), "down": uv(region, flip_v=region == "windscreen")},
-             rotation=[ang, 0, 0], pivot=(0, ya, z_of(fa)))
+             rotation=[tilt, 0, 0], pivot=hinge)
     # spoiler over the hatch glass with the high level brake light
     cube("Trunk", (-0.86, 1.555, z_of(4.32)), (0.86, 1.6, z_of(4.6)), {"up": "red", "down": "gloss", "south": "gloss",
                                                                         "east": "red", "west": "red"})
@@ -645,13 +654,17 @@ def details():
         x0, x1 = sorted((x, x + sx * 0.22))
         solid("Mirrors", (x0, 1.02, z_of(1.86)), (x1, 1.17, z_of(1.70)), "gloss")
         cube(name, (x0 + 0.01, 1.035, z_of(1.70)), (x1 - 0.01, 1.155, z_of(1.70) + 0.004), {"south": "mirror"})
-    # wipers parked at the bottom of the windscreen, rear wiper on the hatch glass
-    bone("Wipers")
-    for name, x in (("1", 0.42), ("2", -0.30)):
-        bone(name, "Wipers", (x, 1.10, z_of(1.66)))
-        solid(name, (x - 0.38, 1.09, z_of(1.66) - 0.01), (x + 0.02, 1.11, z_of(1.66) + 0.01), "black")
-    bone("BackWiper", "Trunk", (0, 1.2, z_of(4.96)))
-    solid("BackWiper", (-0.32, 1.19, z_of(4.96) - 0.01), (0.0, 1.21, z_of(4.96) + 0.01), "black")
+    # wipers parked along the bottom of the windscreen and the hatch glass, in bones tilted to lie on the pane
+    def wiper(name, mount, x, y, z, reach):
+        bone(name, mount, (x, y, z))
+        solid(name, (x - reach, y + 0.012, z - 0.01), (x + 0.02, y + 0.032, z + 0.01), "black")
+    hinge, ln, tilt = pane(SCREEN)
+    bone("Wipers", "Car", hinge, [tilt, 0, 0])
+    for name, x, reach in (("1", 0.66, 0.78), ("2", -0.14, 0.62)):
+        wiper(name, "Wipers", x, hinge[1], hinge[2] + 0.05, reach)
+    hinge, ln, tilt = pane(REARGLASS)
+    bone("BackWiperMount", "Trunk", hinge, [tilt, 0, 0])
+    wiper("BackWiper", "BackWiperMount", 0, hinge[1], hinge[2] + ln - 0.08, 0.42)
 
 
 # ------------------------------------------------------------------ animations
@@ -689,10 +702,11 @@ def write_animations():
             vec = [0, 0, -out] if n.startswith("Front") else [0, 0, out] if n.startswith("Back") else [out if side == "left" else -out, 0, 0]
             bs[n] = {"position": {"0.0": {"vector": vec}, "0.4": {"vector": [0, 0, 0]}}}
         a[f"{NAME}.{side}_signal"] = anim(0.8, True, bs)
-    sweep = {"0.0": {"vector": [0, 0, 0]}, "0.6": {"vector": [0, 0, -75]}, "1.2": {"vector": [0, 0, 0]}}
+    # the wipers lie in bones tilted to the glass, so turning them about y sweeps them up across it
+    sweep = {"0.0": {"vector": [0, 0, 0]}, "0.6": {"vector": [0, 75, 0]}, "1.2": {"vector": [0, 0, 0]}}
     a[f"{NAME}.wipers"] = anim(1.2, True, {"1": {"rotation": sweep}, "2": {"rotation": sweep}})
     a[f"{NAME}.wipers_off"] = anim(loop=True)
-    a[f"{NAME}.back_wiper"] = anim(1.6, True, {"BackWiper": {"rotation": {"0.0": {"vector": [0, 0, 0]}, "0.8": {"vector": [0, 0, -100]},
+    a[f"{NAME}.back_wiper"] = anim(1.6, True, {"BackWiper": {"rotation": {"0.0": {"vector": [0, 0, 0]}, "0.8": {"vector": [0, -100, 0]},
                                                                            "1.6": {"vector": [0, 0, 0]}}}})
     a[f"{NAME}.null"] = anim(loop=True)
     p = PTM_ASSETS / f"animations/car/ptmuk_{NAME}.animation.json"
@@ -705,7 +719,7 @@ def write_animations():
 def write_geo():
     bones = [{"name": "Car", "pivot": [0, 0, 0]}]
     for b in ORDER:
-        e = {"name": b["name"], "parent": b["parent"], "pivot": b["pivot"]}
+        e = {k: b[k] for k in ("name", "parent", "pivot", "rotation") if k in b}
         if b["cubes"]:
             e["cubes"] = b["cubes"]
         bones.append(e)
