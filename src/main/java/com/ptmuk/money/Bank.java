@@ -1,6 +1,7 @@
 package com.ptmuk.money;
 
 import com.rinventor.ptm2.dimension.virtual.util.PaymentUtils;
+import com.rinventor.ptm2.dimension.virtual.util.VDUtils;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.player.Player;
 
@@ -27,10 +28,11 @@ public final class Bank {
     }
 
     public static void pay(Player p, long pence, String what) {
-        try {
-            PaymentUtils.pay(p, pence / 100.0, what);
-        } catch (RuntimeException e) {
+        // PTM2 takes nothing, and only says so, if there's no account
+        if (VDUtils.getWorker(p) == null) {
             own(p).putLong("pence", own(p).getLong("pence") - pence);
+        } else {
+            PaymentUtils.pay(p, pence / 100.0, what);
         }
     }
 
