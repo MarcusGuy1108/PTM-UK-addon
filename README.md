@@ -136,11 +136,21 @@ Every building is checked when the prefabs are generated: no gaps beside windows
 Find **Construction Tool** under UK Buildings or use `/give @s ptmuk:construction_tool`. Use creative mode or operator permissions. The Road Planner still opens the map.
 
 1. Shift + right-click to select Roads or Buildings. Click the type to cycle through the presets. Roads have lighting and lane settings. Building sites have lighting, trees and optional parking where space permits. Choose Apply.
-2. Face into the site from the street and right-click the ground at the first point. Walk to the other end of the road or opposite corner and right-click again. Marks must be within 128 blocks of one another. Roads need at least 12 blocks of horizontal length.
+2. Face into the site from the street and right-click the ground at the first point. Walk to the other end of the road or opposite corner and right-click again. Keep marks within 128 blocks of the first point, or 280 for a town. Roads need at least 12 blocks of horizontal length.
 3. Review the outline. It shows approximate widths and building envelopes at the second mark's elevation. Terrain levelling, road ends and foundations may extend beyond it.
 4. Shift + right-click again. Check the summary and choose **Build on marked ground** to confirm, or **Clear marks** to start over. Changing settings clears the old marks when applied. Reuse the same tool for the next site.
 
-Try 25 × 19 for one modern apartment building or 50 × 55 for two with parking. Access streets are drawn separately. **Undo build** uses your shared Road Planner and Construction Tool history. Wait for restoration to finish before editing that site.
+Try 25 × 19 for one modern apartment building or 50 × 55 for two with parking. For rectangular sites with **Front road**, the residential street occupies extra space outside the marked frontage. Leave the gold strip clear. Clear any current marks to reveal **Undo build**. This uses your shared Road Planner and Construction Tool history. Wait for restoration to finish before editing that site.
+
+#### Custom plots and estates
+
+- **Custom flats** fit complete 16 × 16 bays inside the boundary. Choose 2–6 floors and up to 16 bays. Each floor has a landing and a furnished flat with a separate bedroom and bathroom.
+- **Custom house** scales from 16 × 16 to 24 × 20 as the garden permits. Allow at least 18 × 20, or 26 × 24 for the largest size.
+- **Town** lays out estate streets and plots together. Mark at least 120 × 80, up to 200 blocks per side. Choose mixed, winding, terraces, detached or flats. Shops also toggles civic buildings. Outlines use winding streets. Gold lines approximate road segments, including straight lines between the ends of bends. The preview does not show individual town buildings.
+- **Drive-thru** offers burgers, coffee, chicken or bakery. **Retail park** and **Parade** offer a shop mix selector. Small frontages can limit the variety.
+
+For **Custom flats** or **Town**, switch Rectangle to **Outline** and apply. Right-click 3–24 corners in order. Leave the final edge open. Shift + right-click and choose **Preview outline**, then review before confirming. **Remove point** undoes the last corner. For an L-shaped block, try offsets (0,0), (48,0), (48,16), (16,16), (16,48), (0,48) from your first point.
+
 
 ### Road Planner (roads and junctions)
 

@@ -200,7 +200,7 @@ public final class RoadPlan {
         public boolean canopy = true;
         /** Which made-up brand names to use (cycled). */
         public int brand;
-        /** Town: a main road through it, shops along its middle, a church, pub and surgery, and which houses (0 terraces, 1 semis, 2 detached, 3 a mix). */
+        /** Town: a main road through it, shops along its middle, a church, pub and surgery, and which houses (0 terraces, 1 semis, 2 detached, 3 a mix, 4 flats). */
         public boolean mainRoad = true, highStreet = true, civic = true;
         public int houses = 3;
         /** Town: kerbs on its roads, and winding streets (else a grid). */

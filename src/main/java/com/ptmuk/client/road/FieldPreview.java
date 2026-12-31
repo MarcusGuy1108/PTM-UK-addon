@@ -44,8 +44,31 @@ public final class FieldPreview {
         pose.translate(-cam.x, b.getY() + 1.08 - cam.y, -cam.z);
         float red = locked ? .2f : 1f;
         if (mark.getBoolean("building")) {
-            var bounds = new AABB(a.getX(), 0, a.getZ(), b.getX(), .2, b.getZ()).expandTowards(1, 0, 1);
-            LevelRenderer.renderLineBox(pose, lines, bounds, red, .85f, .3f, 1f);
+            if (ConstructionTool.Settings.read(stack).polygon()) {
+                long[] points = mark.getLongArray("points");
+                for (int i=0; i<points.length; i++) {
+                    BlockPos from = BlockPos.of(points[i]);
+                    BlockPos to = i+1 < points.length ? BlockPos.of(points[i+1]) : locked ? a : b;
+                    double dx = to.getX()-from.getX(), dz = to.getZ()-from.getZ();
+                    pose.pushPose();
+                    pose.translate(from.getX(),0,from.getZ());
+                    pose.mulPose(Axis.YP.rotation((float)Math.atan2(dx,dz)));
+                    LevelRenderer.renderLineBox(pose,lines,new AABB(-.06,0,0,.06,.2,Math.hypot(dx,dz)),red,.85f,.3f,1f);
+                    pose.popPose();
+                }
+            } else {
+                var bounds = new AABB(a.getX(), 0, a.getZ(), b.getX(), .2, b.getZ()).expandTowards(1, 0, 1);
+                LevelRenderer.renderLineBox(pose, lines, bounds, red, .85f, .3f, 1f);
+            }
+            int[] streets = mark.getIntArray("streets");
+            for (int i=0; i+4<streets.length; i+=5) {
+                double dx = streets[i+2]-streets[i], dz = streets[i+3]-streets[i+1], r = streets[i+4];
+                pose.pushPose();
+                pose.translate(streets[i]+.5,0,streets[i+1]+.5);
+                pose.mulPose(Axis.YP.rotation((float)Math.atan2(dx,dz)));
+                LevelRenderer.renderLineBox(pose,lines,new AABB(-r,0,0,r,.2,Math.hypot(dx,dz)),1f,.72f,.2f,1f);
+                pose.popPose();
+            }
             int[] boxes = mark.getIntArray("boxes");
             for (int i = 0; i + 4 < boxes.length; i += 5) {
                 var box = new AABB(boxes[i], 0, boxes[i+1], boxes[i+2], boxes[i+4]-1, boxes[i+3]).expandTowards(1, 0, 1);

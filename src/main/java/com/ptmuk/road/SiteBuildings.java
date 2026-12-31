@@ -88,7 +88,7 @@ final class SiteBuildings {
                 }
             }
             for (int side : new int[]{1,3}) {
-                int u = side == 1 ? 0 : right;
+                int u = side == SiteFrame.LEFT ? 0 : right;
                 if ((code & (16 << side)) != 0) fill(u,y+1,1,u,y+3,2,air);
                 else for (int v : new int[]{5,back-5}) fill(u,y+2,v,u,y+3,v+2,"glass");
             }

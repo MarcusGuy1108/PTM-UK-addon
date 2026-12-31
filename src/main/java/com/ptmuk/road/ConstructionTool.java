@@ -97,6 +97,6 @@ public final class ConstructionTool extends Item {
     @Override
     public void appendHoverText(ItemStack stack, Level level, List<Component> lines, TooltipFlag flag) {
         lines.add(Component.literal(Settings.read(stack).title()));
-        lines.add(Component.literal("Shift + right-click for settings. Right-click ground twice to mark."));
+        lines.add(Component.literal("Shift + right-click for settings. Right-click ground to mark points."));
     }
 }

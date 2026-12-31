@@ -19,8 +19,8 @@ public final class ConstructionScreen extends Screen {
     private final InteractionHand hand;
     private final Settings initial;
     private final CompoundTag marks;
-    private boolean buildings, lights, parking, undo;
-    private int road, site, lanes, trees;
+    private boolean buildings, lights, parking, undo, outline;
+    private int road, site, lanes, trees, option;
 
     public static void open(InteractionHand hand) {
         Minecraft mc = Minecraft.getInstance();
@@ -39,10 +39,12 @@ public final class ConstructionScreen extends Screen {
         parking = initial.parking();
         lanes = initial.lanes();
         trees = initial.trees();
+        option = initial.option();
+        outline = initial.outline();
     }
 
     private Settings settings() {
-        return new Settings(buildings, road, site, lanes, lights, parking, trees);
+        return new Settings(buildings, road, site, lanes, lights, parking, trees, option, outline);
     }
 
     private void send(Action action) {
@@ -67,7 +69,7 @@ public final class ConstructionScreen extends Screen {
         button(-125, -78, 122, "Roads", () -> buildings = false).active = buildings;
         button(3, -78, 122, "Buildings", () -> buildings = true).active = !buildings;
         button(-125, -54, 250, settings().title() + "  >", () -> {
-            if (buildings) site = (site + 1) % ConstructionTool.SITES.size();
+            if (buildings) { site = (site + 1) % ConstructionTool.SITES.size(); option = 0; outline = false; }
             else {
                 road = (road + 1) % ConstructionTool.ROADS.size();
                 lights = ConstructionTool.ROADS.get(road).lights;
@@ -76,19 +78,35 @@ public final class ConstructionScreen extends Screen {
         });
         button(-125, -30, 122, "Lights " + (lights ? "on" : "off"), () -> lights = !lights);
         if (buildings) {
-            button(3, -30, 122, "Trees " + new String[]{"off", "normal", "extra"}[trees], () -> trees = (trees + 1) % 3);
-            if (ConstructionTool.SITES.get(site) != SiteType.CAR_PARK) {
-                button(-125, -6, 250, "Car park " + (parking ? "if space allows" : "off"), () -> parking = !parking);
-            }
+            SiteType type = settings().type();
+            boolean town = type == SiteType.TOWN;
+            boolean shape = town || type == SiteType.WINGS;
+            if (town) button(3,-30,122,"Shops " + (parking ? "on" : "off"), () -> parking = !parking);
+            else if (type != SiteType.WINGS)
+                button(3,-30,122,"Trees " + new String[]{"off","normal","extra"}[trees], () -> trees = (trees+1)%3);
+            String detail = switch (type) {
+                case WINGS -> "Floors " + (2+option);
+                case HOUSE -> "Size " + (1+option);
+                case TOWN -> new String[]{outline ? "Mixed" : "Mixed grid","Winding","Terraces","Detached","Flats"}[option];
+                case DRIVE_THRU -> new String[]{"Burgers","Coffee","Chicken","Bakery"}[option % 4];
+                case RETAIL_PARK, PARADE -> "Shop mix " + (option+1);
+                default -> null;
+            };
+            if (detail != null) button(-125,-6,122,detail, () -> option = (option+1) % (type == SiteType.DRIVE_THRU ? 4 : 5));
+            else if (type != SiteType.CAR_PARK)
+                button(-125,-6,122,"Car park " + (parking ? "auto" : "off"), () -> parking = !parking);
+            button(3,-6,122,shape ? (outline ? "Outline" : "Rectangle") : "Front road " + (outline ? "on" : "off"), () -> outline = !outline);
         } else {
             button(3, -30, 122, "Lanes " + (lanes == 0 ? "preset" : lanes), () -> lanes = (lanes + 1) % 4);
         }
         boolean changed = !initial.equals(settings());
         boolean locked = marks.contains("end") && !changed;
-        button(-125, 47, 250, locked ? "Build on marked ground" : changed && !marks.isEmpty()
-                ? "Apply and clear marks" : "Apply", () -> send(locked ? Action.BUILD : Action.SAVE));
+        boolean preview = !changed && !locked && settings().polygon() && marks.getLongArray("points").length >= 3;
+        button(-125, 47, 250, preview ? "Preview outline" : locked ? "Build on marked ground" : changed && !marks.isEmpty()
+                ? "Apply and clear marks" : "Apply", () -> send(preview ? Action.PREVIEW : locked ? Action.BUILD : Action.SAVE));
         button(-125, 71, 122, "Clear marks", () -> send(Action.CLEAR)).active = !marks.isEmpty();
-        button(3, 71, 122, "Undo build...", () -> undo = true);
+        if (!changed && !marks.isEmpty()) button(3,71,122,"Remove point", () -> send(Action.BACK));
+        else button(3, 71, 122, "Undo build...", () -> undo = true);
     }
 
     @Override
@@ -107,8 +125,8 @@ public final class ConstructionScreen extends Screen {
                         + " / " + style.totalWidth() + " blocks wide", cx, cy, 0xc4deec);
             }
             boolean locked = marks.contains("end") && initial.equals(settings());
-            g.drawCenteredString(font, locked ? marks.getString("summary") : "Right-click two ground blocks to mark", cx, cy+19, 0xffffff);
-            g.drawCenteredString(font, locked ? "Existing blocks may be replaced" : "Shift + right-click to return here", cx, cy+32, 0xffffbf47);
+            g.drawCenteredString(font, locked ? marks.getString("summary") : settings().polygon() ? "Mark 3–24 corners in order" : "Right-click two ground blocks to mark", cx, cy+19, 0xffffff);
+            g.drawCenteredString(font, locked ? buildings && outline && !settings().polygon() ? "Road extends outside the plot" : "Existing blocks may be replaced" : "Shift + right-click to return here", cx, cy+32, 0xffffbf47);
         }
         super.render(g, x, y, partial);
     }
