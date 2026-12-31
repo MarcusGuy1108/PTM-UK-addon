@@ -18,14 +18,23 @@ import net.minecraft.world.level.Level;
  * traffic worlds, so UK worlds get a right-hand drive car.
  */
 public class KiaK4 extends Car {
+    /**
+     * A sitting player reaches 1.9 above the height of their seat, and the roof is only 1.7 up, so the
+     * seats are below zero (as in Minecraft's own minecarts). Here everyone's head is just under the
+     * roof, and their heels are level with the underside of the car.
+     */
+    private static final double SEAT = -0.3;
+    /** The front pair sit right back against their seats: the windscreen slopes over anyone further forward. */
+    private static final double FRONT = -0.25;
+
     public KiaK4(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);
         this.seats = new ArrayList<>(List.of(
-                new SeatLocation(-0.47, 0.0, 0.1, 0.0f, false, -1.5, 0.0, 0.3),
-                new SeatLocation(0.47, 0.0, 0.1, 0.0f, false, 1.5, 0.0, 0.3),
-                new SeatLocation(-0.55, 0.0, -1.05, 0.0f, false, -1.5, 0.0, -0.8),
-                new SeatLocation(0.55, 0.0, -1.05, 0.0f, false, 1.5, 0.0, -0.8),
-                new SeatLocation(0.0, 0.0, -1.1, 0.0f, false, 1.5, 0.0, -0.4)));
+                new SeatLocation(-0.47, SEAT, FRONT, 0.0f, false, -1.5, 0.0, 0.3),
+                new SeatLocation(0.47, SEAT, FRONT, 0.0f, false, 1.5, 0.0, 0.3),
+                new SeatLocation(-0.55, SEAT, -1.05, 0.0f, false, -1.5, 0.0, -0.8),
+                new SeatLocation(0.55, SEAT, -1.05, 0.0f, false, 1.5, 0.0, -0.8),
+                new SeatLocation(0.0, SEAT, -1.1, 0.0f, false, 1.5, 0.0, -0.4)));
         this.doors = new ArrayList<>(List.of(
                 new DoorLocation(-1.09, 0.2, 0.4, -90.0f, true, false, 40, 25),
                 new DoorLocation(1.09, 0.2, 0.4, 90.0f, true, false, 40, 25),

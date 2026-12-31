@@ -38,6 +38,7 @@ ARCH = WR + 0.06
 RC_F, RC_R = 0.30, 0.28                         # plan radius of the front and rear corners
 TILT = 16.0                                     # glasshouse tumblehome, degrees
 BELT0 = 1.08                                    # hinge line of the glasshouse panels
+SEAT_TOP = 0.40                                 # top of the seat cushions, low enough for riders' legs to show (see KiaK4)
 T = 0.03
 
 
@@ -581,15 +582,15 @@ def interior():
     solid("Interior", (-W2 + 0.04, 0.24, z_of(1.62)), (W2 - 0.04, 0.3, z_of(4.6)), "carpet")
     # seats: two buckets with light piping, a rear bench
     for x in (0.47, -0.47):
-        solid("Interior", (x - 0.26, 0.3, z_of(2.48)), (x + 0.26, 0.56, z_of(2.98)), "seat")
-        solid("Interior", (x - 0.26, 0.56, z_of(2.92)), (x + 0.26, 1.28, z_of(3.04)), "seat",
+        solid("Interior", (x - 0.26, 0.3, z_of(2.48)), (x + 0.26, SEAT_TOP, z_of(2.98)), "seat")
+        solid("Interior", (x - 0.26, SEAT_TOP, z_of(2.92)), (x + 0.26, 1.28, z_of(3.04)), "seat",
               rotation=[-12, 0, 0], pivot=(x, 0.56, z_of(2.98)))
-        solid("Interior", (x - 0.27, 0.55, z_of(2.46)), (x - 0.24, 0.575, z_of(2.96)), "seat_trim")
-        solid("Interior", (x + 0.24, 0.55, z_of(2.46)), (x + 0.27, 0.575, z_of(2.96)), "seat_trim")
+        solid("Interior", (x - 0.27, SEAT_TOP - 0.01, z_of(2.46)), (x - 0.24, SEAT_TOP + 0.015, z_of(2.96)), "seat_trim")
+        solid("Interior", (x + 0.24, SEAT_TOP - 0.01, z_of(2.46)), (x + 0.27, SEAT_TOP + 0.015, z_of(2.96)), "seat_trim")
         solid("Interior", (x - 0.13, 1.22, z_of(3.0)), (x + 0.13, 1.42, z_of(3.08)), "seat",
               rotation=[-12, 0, 0], pivot=(x, 0.56, z_of(2.98)))
-    solid("Interior", (-0.95, 0.3, z_of(3.55)), (0.95, 0.56, z_of(4.0)), "seat")
-    solid("Interior", (-0.95, 0.56, z_of(3.98)), (0.95, 1.22, z_of(4.1)), "seat", rotation=[-14, 0, 0], pivot=(0, 0.56, z_of(4.04)))
+    solid("Interior", (-0.95, 0.3, z_of(3.55)), (0.95, SEAT_TOP, z_of(4.0)), "seat")
+    solid("Interior", (-0.95, SEAT_TOP, z_of(3.98)), (0.95, 1.22, z_of(4.1)), "seat", rotation=[-14, 0, 0], pivot=(0, 0.56, z_of(4.04)))
     solid("Interior", (-0.95, 0.56, z_of(4.4)), (0.95, 1.0, z_of(4.45)), "carpet")       # parcel shelf back
     # two-tone steering wheel facing the driver (+x side in the model)
     bone("SteeringWheel", "Car", (0.47, 1.0, z_of(2.22)))

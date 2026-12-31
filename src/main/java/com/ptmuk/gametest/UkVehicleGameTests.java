@@ -22,6 +22,9 @@ import net.minecraftforge.gametest.PrefixGameTestTemplate;
 @GameTestHolder(PtmUk.MOD_ID)
 @PrefixGameTestTemplate(false)
 public final class UkVehicleGameTests {
+    /** The heels and the top of the head of a sitting player, above the height of the seat they're in. */
+    private static final double HEELS = 0.477, HEAD = 1.875;
+
     private UkVehicleGameTests() {
     }
 
@@ -43,11 +46,15 @@ public final class UkVehicleGameTests {
                 v.positionRider(player);
                 double up = player.getY() - v.getY(), wanted = v.getSeats().get(seat).getHeightOffset();
                 helper.assertTrue(Math.abs(up - wanted) < 0.01, code + " seat " + seat + ": rider at " + up + ", seat at " + wanted);
+                // no head through the roof, and no feet hanging out underneath
+                double heels = up + HEELS, head = up + HEAD;
+                helper.assertTrue(heels > 0.15 && head < v.height, code + " seat " + seat + ": rider from " + heels + " to " + head
+                        + " in a vehicle " + v.height + " high");
                 if (seat == 0) {
-                    // the driver's feet: near the cab floor in a bus, on the car's own floor in the car
-                    boolean ok = v instanceof DoubleDeckerBus ? up > 0.3 && up < 0.8 : Math.abs(up) < 0.1;
+                    // a bus driver's feet are near the cab floor; a car's driver sits as low as its passengers
+                    boolean ok = v instanceof DoubleDeckerBus ? up > 0.3 && up < 0.8 : up < 0;
                     helper.assertTrue(ok && v.driver() == player, code + ": driver at " + up + ", " + v.driver());
-                    PtmUk.LOGGER.info("{}: driver {} above the ground, {} seats", code, up, v.getSeats().size());
+                    PtmUk.LOGGER.info("{}: driver {} above the ground, {} seats, {} high", code, up, v.getSeats().size(), v.height);
                 }
                 player.stopRiding();
             }
