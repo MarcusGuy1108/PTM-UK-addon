@@ -15,6 +15,7 @@ import math
 
 from PIL import Image
 
+SEAT_DROP = 0.6           # riders sit this far below a seat's height; PTM2 0.6.7 takes the rider's height itself
 WELL_LENGTH = 0.12        # well half-length beyond the tyre radius (the arch is radius + 0.1)
 WELL_HEADROOM = 0.12      # roof above the top of the tyre
 WELL_BOTTOM = 0.15

@@ -55,7 +55,6 @@ public abstract class DoubleDeckerBus extends Bus {
         this.lowerFloorsMirrored = mirror(lowerFloors);
         this.upperFloorsMirrored = mirror(upperFloors);
         this.floorHeight = layout.lowerFloor();
-        this.passengerSeatYOffset = -0.6;
         this.totalSections = 1;
         this.sectionID = 0;
         this.hasDoorButtons = false;
