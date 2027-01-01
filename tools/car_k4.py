@@ -38,6 +38,7 @@ ARCH = WR + 0.06
 RC_F, RC_R = 0.30, 0.28                         # plan radius of the front and rear corners
 TILT = 16.0                                     # glasshouse tumblehome, degrees
 BELT0 = 1.08                                    # hinge line of the glasshouse panels
+SEAT_TOP = 0.40                                 # top of the seat cushions, low enough for riders' legs to show (see KiaK4)
 T = 0.03
 
 
@@ -82,6 +83,14 @@ def glass_x(y):
     return W2 - max(0.0, y - BELT0) * math.tan(math.radians(TILT))
 
 
+def pane(ends):
+    """A sloping pane, from its front end to its back end: where it hinges, its length and its tilt.
+
+    Anything built flat at the hinge's height, running back from the hinge, lies on the pane once tilted."""
+    (fa, ya), (fb, yb) = ends
+    return (0, ya, z_of(fa)), math.hypot(fb - fa, yb - ya), math.degrees(math.atan2(yb - ya, fb - fa))
+
+
 # ------------------------------------------------------------------ colours
 RED = (178, 14, 26)            # deep metallic red
 RED_HI = (214, 40, 46)
@@ -119,9 +128,11 @@ ATL = Atlas(ATLAS)
 BONES, ORDER = {}, []
 
 
-def bone(name, parent="Car", pivot=(0, 0, 0)):
+def bone(name, parent="Car", pivot=(0, 0, 0), rotation=None):
     if name not in BONES:
         BONES[name] = {"name": name, "parent": parent, "pivot": [round(p * PX, 4) for p in pivot], "cubes": []}
+        if rotation:
+            BONES[name]["rotation"] = rotation
         ORDER.append(BONES[name])
     return BONES[name]
 
@@ -384,14 +395,15 @@ def rim_texture(size=96):
 
 
 def screen_texture():
-    """Panoramic dual screen: instruments on the driver's side, navigation in the middle."""
+    """Panoramic dual screen: instruments on the driver's side, navigation in the middle.
+
+    No writing on it: PTM2 mirrors the whole car in left hand traffic worlds, so it would read backwards."""
     w, h = 256, 40
     img = Image.new("RGBA", (w, h), (8, 10, 14, 255))
     d = ImageDraw.Draw(img)
     d.rectangle([4, 4, 122, 36], fill=(16, 22, 34, 255))
     d.ellipse([20, 8, 46, 34], outline=(80, 170, 220, 255), width=2)
     d.ellipse([80, 8, 106, 34], outline=(80, 170, 220, 255), width=2)
-    d.text((54, 14), "37", fill=(230, 230, 230, 255))
     d.rectangle([130, 4, 252, 36], fill=(26, 40, 34, 255))
     for i in range(6):
         d.line([(136 + i * 18, 8), (150 + i * 14, 32)], fill=(70, 120, 90, 255), width=2)
@@ -513,14 +525,13 @@ def body():
     plates("Body", SCREEN[1][0], REARGLASS[0][0], lambda f: glass_x(top_y(f)) - 0.01, "headliner")
     plates("Trunk", REARGLASS[1][0], L, lambda f: half_width(f) - 0.005, "inner")
     # windscreen and hatch glass (tilted panels; the frame is drawn, the glass is clear)
-    for region, (pa, pb), b in (("windscreen", SCREEN, "Body"), ("rearglass", REARGLASS, "Trunk")):
-        (fa, ya), (fb, yb) = pa, pb
-        ln = math.hypot(fb - fa, yb - ya)
-        hw = glass_x(min(ya, yb)) - 0.01
-        ang = math.degrees(math.atan2(yb - ya, fb - fa))
-        cube(b, (-hw, ya - 0.01, z_of(fa)), (hw, ya + 0.01, z_of(fa) + ln),
+    for region, ends, b in (("windscreen", SCREEN, "Body"), ("rearglass", REARGLASS, "Trunk")):
+        hinge, ln, tilt = pane(ends)
+        _, y, z = hinge
+        hw = glass_x(min(ends[0][1], ends[1][1])) - 0.01
+        cube(b, (-hw, y - 0.01, z), (hw, y + 0.01, z + ln),
              {"up": uv(region, flip_v=region == "windscreen"), "down": uv(region, flip_v=region == "windscreen")},
-             rotation=[ang, 0, 0], pivot=(0, ya, z_of(fa)))
+             rotation=[tilt, 0, 0], pivot=hinge)
     # spoiler over the hatch glass with the high level brake light
     cube("Trunk", (-0.86, 1.555, z_of(4.32)), (0.86, 1.6, z_of(4.6)), {"up": "red", "down": "gloss", "south": "gloss",
                                                                         "east": "red", "west": "red"})
@@ -581,15 +592,15 @@ def interior():
     solid("Interior", (-W2 + 0.04, 0.24, z_of(1.62)), (W2 - 0.04, 0.3, z_of(4.6)), "carpet")
     # seats: two buckets with light piping, a rear bench
     for x in (0.47, -0.47):
-        solid("Interior", (x - 0.26, 0.3, z_of(2.48)), (x + 0.26, 0.56, z_of(2.98)), "seat")
-        solid("Interior", (x - 0.26, 0.56, z_of(2.92)), (x + 0.26, 1.28, z_of(3.04)), "seat",
+        solid("Interior", (x - 0.26, 0.3, z_of(2.48)), (x + 0.26, SEAT_TOP, z_of(2.98)), "seat")
+        solid("Interior", (x - 0.26, SEAT_TOP, z_of(2.92)), (x + 0.26, 1.28, z_of(3.04)), "seat",
               rotation=[-12, 0, 0], pivot=(x, 0.56, z_of(2.98)))
-        solid("Interior", (x - 0.27, 0.55, z_of(2.46)), (x - 0.24, 0.575, z_of(2.96)), "seat_trim")
-        solid("Interior", (x + 0.24, 0.55, z_of(2.46)), (x + 0.27, 0.575, z_of(2.96)), "seat_trim")
+        solid("Interior", (x - 0.27, SEAT_TOP - 0.01, z_of(2.46)), (x - 0.24, SEAT_TOP + 0.015, z_of(2.96)), "seat_trim")
+        solid("Interior", (x + 0.24, SEAT_TOP - 0.01, z_of(2.46)), (x + 0.27, SEAT_TOP + 0.015, z_of(2.96)), "seat_trim")
         solid("Interior", (x - 0.13, 1.22, z_of(3.0)), (x + 0.13, 1.42, z_of(3.08)), "seat",
               rotation=[-12, 0, 0], pivot=(x, 0.56, z_of(2.98)))
-    solid("Interior", (-0.95, 0.3, z_of(3.55)), (0.95, 0.56, z_of(4.0)), "seat")
-    solid("Interior", (-0.95, 0.56, z_of(3.98)), (0.95, 1.22, z_of(4.1)), "seat", rotation=[-14, 0, 0], pivot=(0, 0.56, z_of(4.04)))
+    solid("Interior", (-0.95, 0.3, z_of(3.55)), (0.95, SEAT_TOP, z_of(4.0)), "seat")
+    solid("Interior", (-0.95, SEAT_TOP, z_of(3.98)), (0.95, 1.22, z_of(4.1)), "seat", rotation=[-14, 0, 0], pivot=(0, 0.56, z_of(4.04)))
     solid("Interior", (-0.95, 0.56, z_of(4.4)), (0.95, 1.0, z_of(4.45)), "carpet")       # parcel shelf back
     # two-tone steering wheel facing the driver (+x side in the model)
     bone("SteeringWheel", "Car", (0.47, 1.0, z_of(2.22)))
@@ -633,9 +644,9 @@ def lights():
 
 
 def details():
-    # plates (text drawn by the renderer)
+    # plates (text drawn by the renderer); the rear one is on the bumper, so it stays put when the hatch opens
     bone("PlateFront", "Body", (0, 0.42, z_of(0) - 0.004))
-    bone("PlateBack", "Trunk", (0, 0.425, z_of(L) + 0.004))
+    bone("PlateBack", "Body", (0, 0.425, z_of(L) + 0.004))
     # mirrors on the doors: gloss black caps, glass towards the back
     bone("Mirrors")
     for name, sx in (("LeftMirror", 1), ("RightMirror", -1)):
@@ -644,13 +655,17 @@ def details():
         x0, x1 = sorted((x, x + sx * 0.22))
         solid("Mirrors", (x0, 1.02, z_of(1.86)), (x1, 1.17, z_of(1.70)), "gloss")
         cube(name, (x0 + 0.01, 1.035, z_of(1.70)), (x1 - 0.01, 1.155, z_of(1.70) + 0.004), {"south": "mirror"})
-    # wipers parked at the bottom of the windscreen, rear wiper on the hatch glass
-    bone("Wipers")
-    for name, x in (("1", 0.42), ("2", -0.30)):
-        bone(name, "Wipers", (x, 1.10, z_of(1.66)))
-        solid(name, (x - 0.38, 1.09, z_of(1.66) - 0.01), (x + 0.02, 1.11, z_of(1.66) + 0.01), "black")
-    bone("BackWiper", "Trunk", (0, 1.2, z_of(4.96)))
-    solid("BackWiper", (-0.32, 1.19, z_of(4.96) - 0.01), (0.0, 1.21, z_of(4.96) + 0.01), "black")
+    # wipers parked along the bottom of the windscreen and the hatch glass, in bones tilted to lie on the pane
+    def wiper(name, mount, x, y, z, reach):
+        bone(name, mount, (x, y, z))
+        solid(name, (x - reach, y + 0.012, z - 0.01), (x + 0.02, y + 0.032, z + 0.01), "black")
+    hinge, ln, tilt = pane(SCREEN)
+    bone("Wipers", "Car", hinge, [tilt, 0, 0])
+    for name, x, reach in (("1", 0.66, 0.78), ("2", -0.14, 0.62)):
+        wiper(name, "Wipers", x, hinge[1], hinge[2] + 0.05, reach)
+    hinge, ln, tilt = pane(REARGLASS)
+    bone("BackWiperMount", "Trunk", hinge, [tilt, 0, 0])
+    wiper("BackWiper", "BackWiperMount", 0, hinge[1], hinge[2] + ln - 0.08, 0.42)
 
 
 # ------------------------------------------------------------------ animations
@@ -673,8 +688,9 @@ def write_animations():
     out = 0.02 * PX
     a = {}
     for i, (b, s) in enumerate((("Door1", 1), ("Door2", -1), ("Door3", 1), ("Door4", -1)), 1):
-        a[f"{NAME}.door{i}_open"] = door_anim(b, [0, -s * 65, 0], True)
-        a[f"{NAME}.door{i}_close"] = door_anim(b, [0, -s * 65, 0], False)
+        # GeckoLib turns y the other way round, so this swings each door outwards
+        a[f"{NAME}.door{i}_open"] = door_anim(b, [0, s * 65, 0], True)
+        a[f"{NAME}.door{i}_close"] = door_anim(b, [0, s * 65, 0], False)
     a[f"{NAME}.trunk_open"] = door_anim("Trunk", [70, 0, 0], True)
     a[f"{NAME}.trunk_close"] = door_anim("Trunk", [70, 0, 0], False)
     a[f"{NAME}.front_lights"] = anim(loop=True, bones={"FrontLights": {"position": [0, 0, -out]}})
@@ -687,10 +703,11 @@ def write_animations():
             vec = [0, 0, -out] if n.startswith("Front") else [0, 0, out] if n.startswith("Back") else [out if side == "left" else -out, 0, 0]
             bs[n] = {"position": {"0.0": {"vector": vec}, "0.4": {"vector": [0, 0, 0]}}}
         a[f"{NAME}.{side}_signal"] = anim(0.8, True, bs)
-    sweep = {"0.0": {"vector": [0, 0, 0]}, "0.6": {"vector": [0, 0, -75]}, "1.2": {"vector": [0, 0, 0]}}
+    # the wipers lie in bones tilted to the glass, so turning them about y sweeps them up across it
+    sweep = {"0.0": {"vector": [0, 0, 0]}, "0.6": {"vector": [0, 75, 0]}, "1.2": {"vector": [0, 0, 0]}}
     a[f"{NAME}.wipers"] = anim(1.2, True, {"1": {"rotation": sweep}, "2": {"rotation": sweep}})
     a[f"{NAME}.wipers_off"] = anim(loop=True)
-    a[f"{NAME}.back_wiper"] = anim(1.6, True, {"BackWiper": {"rotation": {"0.0": {"vector": [0, 0, 0]}, "0.8": {"vector": [0, 0, -100]},
+    a[f"{NAME}.back_wiper"] = anim(1.6, True, {"BackWiper": {"rotation": {"0.0": {"vector": [0, 0, 0]}, "0.8": {"vector": [0, -100, 0]},
                                                                            "1.6": {"vector": [0, 0, 0]}}}})
     a[f"{NAME}.null"] = anim(loop=True)
     p = PTM_ASSETS / f"animations/car/ptmuk_{NAME}.animation.json"
@@ -703,7 +720,7 @@ def write_animations():
 def write_geo():
     bones = [{"name": "Car", "pivot": [0, 0, 0]}]
     for b in ORDER:
-        e = {"name": b["name"], "parent": b["parent"], "pivot": b["pivot"]}
+        e = {k: b[k] for k in ("name", "parent", "pivot", "rotation") if k in b}
         if b["cubes"]:
             e["cubes"] = b["cubes"]
         bones.append(e)
